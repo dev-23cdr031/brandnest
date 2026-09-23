@@ -59,7 +59,7 @@ const initialTeams: Team[] = [
     id: 'team2',
     name: 'Team 2',
     color: 'blue',
-    weeksWins: 0,
+    weeksWins: 1,
     members: [
       { id: 't2m1', name: 'Prakalya', points: 0 },
       { id: 't2m2', name: 'Roshini', points: 0, onBreak: true, breakDuration: '1 month', breakReturnDate: '2026-09-30T00:00:00' },
@@ -156,7 +156,7 @@ export default function AdminTeamsPage() {
               seenIds.add(id)
               return { ...m, id }
             }),
-            weeksWins: t.name === 'Team 1' ? 4 : (t.weeksWins ?? 0),
+            weeksWins: t.name === 'Team 1' ? 4 : t.name === 'Team 2' ? 1 : (t.weeksWins ?? 0),
           }
         })
         setTeams(mergeTeamOneDefaults(merged))
