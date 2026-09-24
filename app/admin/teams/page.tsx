@@ -18,6 +18,8 @@ import {
 import { supabase } from '@/lib/supabase'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
 import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
+import { WeekPointsBadge } from '@/components/dashboard'
 
 const ADMIN_EMAIL = 'devdharrshans.23csd@kongu.edu'
 
@@ -38,6 +40,7 @@ type Team = {
   color: string
   members: Member[]
   weeksWins: number
+  weeklyPoints?: { weekKey: string; points: Record<string, number> }
 }
 
 const initialTeams: Team[] = [
@@ -182,18 +185,16 @@ export default function AdminTeamsPage() {
     }
   }
 
+  const weekKey = getCurrentWeekKey()
+
   const updatePoints = (teamId: string, memberId: string, delta: number) => {
     setTeams((prev) =>
-      prev.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              members: team.members.map((m) =>
-                m.id === memberId ? { ...m, points: Math.max(0, m.points + delta) } : m
-              ),
-            }
-          : team
-      )
+      prev.map((team) => {
+        if (team.id !== teamId) return team
+        const weekly = getWeeklyPoints(team, weekKey)
+        const next = { ...weekly, [memberId]: Math.max(0, (weekly[memberId] ?? 0) + delta) }
+        return { ...team, weeklyPoints: buildWeeklyPoints(weekKey, next) }
+      })
     )
   }
 
@@ -226,6 +227,21 @@ export default function AdminTeamsPage() {
     )
   }
 
+  // Real-time: reflect team point updates from other admin sessions
+  useEffect(() => {
+    const channel = supabase
+      .channel('teams-points-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => {
+        supabase.from('teams').select('*').then(({ data, error }) => {
+          if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+        })
+      })
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [])
+
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0a0a0a] text-white">
@@ -244,7 +260,9 @@ export default function AdminTeamsPage() {
   const sortedTeams = teams
     .map((team) => ({
       ...team,
-      members: [...team.members].sort((a, b) => b.points - a.points),
+      members: [...team.members]
+        .map((m) => ({ ...m, points: getWeeklyPoints(team, weekKey)[m.id] ?? 0 }))
+        .sort((a, b) => b.points - a.points),
     }))
     .sort(
       (a, b) =>
@@ -293,6 +311,8 @@ export default function AdminTeamsPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <WeekPointsBadge />
+
         {/* VS Banner */}
         <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-red-950/60 via-[#0a0a0a] to-blue-950/60 p-8 text-center">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(220,38,38,0.15),transparent_50%)]" />

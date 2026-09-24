@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import Image from 'next/image'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
 import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -22,6 +23,7 @@ import {
   Loader2,
   LogIn,
   Mail,
+  Medal,
   MessageCircle,
   Pencil,
   Phone,
@@ -39,6 +41,7 @@ import { DEVELOPER_EMAILS } from '@/lib/developers'
 import { HR_EMAILS, CRM_EMAILS, TESTER_EMAILS, isAdminEmail } from '@/lib/roles'
 import { getDisplayName, type AppUser } from '@/lib/messages'
 import MessageCenter from '@/components/messages/MessageCenter'
+import { TotalPointsTable, WeekPointsBadge } from '@/components/dashboard'
 
 // ============ TYPES ============
 type Order = {
@@ -213,6 +216,7 @@ type Team = {
   color: string
   members: TeamMember[]
   weeksWins: number
+  weeklyPoints?: { weekKey: string; points: Record<string, number> }
 }
 
 // Fall back to default week wins if the value is missing in the DB, and
@@ -480,7 +484,7 @@ export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false)
   const [userName, setUserName] = useState('')
   const [activeSection, setActiveSection] = useState<
-    'overview' | 'orders' | 'hr' | 'crm' | 'tester' | 'developers' | 'applications' | 'teams' | 'messages'
+    'overview' | 'orders' | 'hr' | 'crm' | 'tester' | 'developers' | 'applications' | 'teams' | 'totalPoints' | 'messages'
   >('overview')
   const [refreshing, setRefreshing] = useState(false)
 
@@ -1281,18 +1285,16 @@ export default function AdminPage() {
   }
 
   // ============ TEAM HANDLERS ============
+  const weekKey = getCurrentWeekKey()
+
   const updatePoints = (teamId: string, memberId: string, delta: number) => {
     setTeams((prev) =>
-      prev.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              members: team.members.map((m) =>
-                m.id === memberId ? { ...m, points: Math.max(0, m.points + delta) } : m
-              ),
-            }
-          : team
-      )
+      prev.map((team) => {
+        if (team.id !== teamId) return team
+        const weekly = getWeeklyPoints(team, weekKey)
+        const next = { ...weekly, [memberId]: Math.max(0, (weekly[memberId] ?? 0) + delta) }
+        return { ...team, weeklyPoints: buildWeeklyPoints(weekKey, next) }
+      })
     )
   }
 
@@ -1329,6 +1331,21 @@ export default function AdminPage() {
   }, [orders])
 
   // ============ RENDER ============
+  // Real-time: reflect team point updates from other admin sessions
+  useEffect(() => {
+    const channel = supabase
+      .channel('teams-points-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => {
+        supabase.from('teams').select('*').then(({ data, error }) => {
+          if (!error && data && data.length > 0) setTeams(mergeTeamDefaults(data as Team[]))
+        })
+      })
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [])
+
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0a0a0a] text-white">
@@ -1376,7 +1393,9 @@ export default function AdminPage() {
   const sortedTeams = teams
     .map((team) => ({
       ...team,
-      members: [...team.members].sort((a, b) => b.points - a.points),
+      members: [...team.members]
+        .map((m) => ({ ...m, points: getWeeklyPoints(team, weekKey)[m.id] ?? 0 }))
+        .sort((a, b) => b.points - a.points),
     }))
     // Always render Team 1 first, Team 2 second (DB row order is not guaranteed)
     .sort((a, b) => Number(b.id === 'team1' || b.name.toLowerCase().includes('1')) - Number(a.id === 'team1' || a.name.toLowerCase().includes('1')) || a.id.localeCompare(b.id))
@@ -1399,6 +1418,7 @@ export default function AdminPage() {
     { id: 'developers', label: 'Developers', icon: Briefcase, color: 'text-purple-400', active: 'bg-purple-600' },
     { id: 'applications', label: 'Applications', icon: ClipboardList, color: 'text-orange-400', active: 'bg-orange-600' },
     { id: 'teams', label: 'Team Points', icon: Trophy, color: 'text-amber-400', active: 'bg-amber-600' },
+    { id: 'totalPoints', label: 'Total Points', icon: Medal, color: 'text-yellow-400', active: 'bg-yellow-600' },
     { id: 'messages', label: 'Messages', icon: MessageCircle, color: 'text-pink-400', active: 'bg-pink-600' },
   ] as const
 
@@ -3608,6 +3628,8 @@ export default function AdminPage() {
                 </button>
               </div>
 
+              <WeekPointsBadge />
+
               {/* VS Banner */}
               <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-red-950/60 via-[#0a0a0a] to-blue-950/60 p-8 text-center">
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(220,38,38,0.15),transparent_50%)]" />
@@ -3749,6 +3771,11 @@ export default function AdminPage() {
                 })}
               </div>
             </div>
+          )}
+
+          {/* ============ TOTAL POINTS ============ */}
+          {activeSection === 'totalPoints' && (
+            <TotalPointsTable editable />
           )}
 
           {/* ============ MESSAGES ============ */}

@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
 import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import {
   Banknote,
   Briefcase,
@@ -14,6 +15,7 @@ import {
   Crown,
   LayoutDashboard,
   Loader2,
+  Medal,
   MessageCircle,
   Plus,
   Trash2,
@@ -28,6 +30,8 @@ import {
   WelcomeBanner,
   StatCard,
   Tabs,
+  TotalPointsTable,
+  WeekPointsBadge,
   StatusBadge,
   EmptyState,
   LoadingState,
@@ -70,6 +74,7 @@ type Team = {
   name: string
   color: string
   members: TeamMember[]
+  weeklyPoints?: { weekKey: string; points: Record<string, number> }
 }
 
 function formatDate(iso: string | null) {
@@ -96,7 +101,7 @@ export default function TesterPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [userName, setUserName] = useState('')
   const [userEmail, setUserEmail] = useState('')
-  const [activeTab, setActiveTab] = useState<'projects' | 'earnings' | 'teams' | 'messages'>('projects')
+  const [activeTab, setActiveTab] = useState<'projects' | 'earnings' | 'teams' | 'totalPoints' | 'messages'>('projects')
 
   // Data
   const [projects, setProjects] = useState<Project[]>([])
@@ -279,18 +284,20 @@ export default function TesterPage() {
     }
   }
 
+  const weekKey = getCurrentWeekKey()
+  const weeklyTeams = teams.map((team) => ({
+    ...team,
+    members: team.members.map((m) => ({ ...m, points: getWeeklyPoints(team, weekKey)[m.id] ?? 0 })),
+  }))
+
   const updatePoints = (teamId: string, memberId: string, delta: number) => {
     setTeams((prev) =>
-      prev.map((team) =>
-        team.id === teamId
-          ? {
-              ...team,
-              members: team.members.map((m) =>
-                m.id === memberId ? { ...m, points: Math.max(0, m.points + delta) } : m
-              ),
-            }
-          : team
-      )
+      prev.map((team) => {
+        if (team.id !== teamId) return team
+        const weekly = getWeeklyPoints(team, weekKey)
+        const next = { ...weekly, [memberId]: Math.max(0, (weekly[memberId] ?? 0) + delta) }
+        return { ...team, weeklyPoints: buildWeeklyPoints(weekKey, next) }
+      })
     )
   }
 
@@ -304,6 +311,24 @@ export default function TesterPage() {
       setMessage('Teams & points saved successfully!')
     }
   }
+
+  // Keep team points in sync (realtime + polling fallback)
+  useEffect(() => {
+    const refresh = () => {
+      supabase.from('teams').select('*').then(({ data, error }) => {
+        if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+      })
+    }
+    const channel = supabase
+      .channel('teams-points-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, refresh)
+      .subscribe()
+    const interval = setInterval(refresh, 5000)
+    return () => {
+      supabase.removeChannel(channel)
+      clearInterval(interval)
+    }
+  }, [])
 
   if (checking) {
     return (
@@ -334,6 +359,7 @@ export default function TesterPage() {
     { id: 'projects', label: 'Project Assigned', icon: Bug },
     { id: 'earnings', label: 'Amount Earned', icon: Banknote },
     { id: 'teams', label: 'Team Points', icon: Trophy },
+    { id: 'totalPoints', label: 'Total Points', icon: Medal },
     { id: 'messages', label: 'Messages', icon: MessageCircle },
   ] as const
 
@@ -753,13 +779,15 @@ export default function TesterPage() {
               )}
             </div>
 
+            <WeekPointsBadge />
+
             {loading ? (
               <LoadingState label="Loading teams..." />
             ) : teams.length === 0 ? (
               <EmptyState icon={Trophy} title="No teams found" description="Teams will appear here once created by the admin." />
             ) : (
               <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                {[...teams]
+                {[...weeklyTeams]
                   .sort(
                     (a, b) =>
                       Number(b.id === 'team1' || b.name.toLowerCase().includes('1')) -
@@ -861,6 +889,13 @@ export default function TesterPage() {
                 })}
               </div>
             )}
+          </section>
+        )}
+
+        {/* ============ TOTAL POINTS TAB ============ */}
+        {activeTab === 'totalPoints' && (
+          <section className="mt-6">
+            <TotalPointsTable editable={isAdmin} />
           </section>
         )}
 

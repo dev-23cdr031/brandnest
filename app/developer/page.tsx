@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
 import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { getCurrentWeekKey, getWeeklyPoints } from '@/lib/weekly-points'
 import {
   BadgeCheck,
   Banknote,
@@ -13,6 +14,7 @@ import {
   Crown,
   LayoutDashboard,
   Loader2,
+  Medal,
   MessageCircle,
   RefreshCw,
   Trophy,
@@ -27,6 +29,8 @@ import {
   DashboardHeader,
   StatCard,
   Tabs,
+  TotalPointsTable,
+  WeekPointsBadge,
   StatusBadge,
   EmptyState,
   LoadingState,
@@ -60,6 +64,7 @@ type Team = {
   name: string
   color: string
   members: { id: string; name: string; points: number; isTeamLead?: boolean }[]
+  weeklyPoints?: { weekKey: string; points: Record<string, number> }
 }
 
 function formatDate(iso: string | null) {
@@ -81,7 +86,7 @@ export default function DeveloperDashboard() {
   const [checking, setChecking] = useState(true)
   const [authorized, setAuthorized] = useState(false)
   const [userName, setUserName] = useState('')
-  const [activeView, setActiveView] = useState<'projects' | 'earnings' | 'teams' | 'messages'>('projects')
+  const [activeView, setActiveView] = useState<'projects' | 'earnings' | 'teams' | 'totalPoints' | 'messages'>('projects')
   const [projects, setProjects] = useState<Project[]>([])
   const [earnings, setEarnings] = useState<Earning[]>([])
   const [teams, setTeams] = useState<Team[]>([])
@@ -181,6 +186,24 @@ export default function DeveloperDashboard() {
     setRefreshing(false)
   }
 
+  // Keep team points in sync (realtime + polling fallback)
+  useEffect(() => {
+    const refresh = () => {
+      supabase.from('teams').select('*').then(({ data, error }) => {
+        if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+      })
+    }
+    const channel = supabase
+      .channel('teams-points-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, refresh)
+      .subscribe()
+    const interval = setInterval(refresh, 5000)
+    return () => {
+      supabase.removeChannel(channel)
+      clearInterval(interval)
+    }
+  }, [])
+
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0a0a0a] text-white">
@@ -206,12 +229,15 @@ export default function DeveloperDashboard() {
     { label: 'Total Earnings', value: `₹${totalEarnings.toLocaleString('en-IN')}`, icon: Banknote, accent: 'text-red-400 bg-red-500/10' },
   ]
 
-  // Sort members within each team by points descending so the top scorer is at the top,
-  // and always render Team 1 first, Team 2 second (DB row order is not guaranteed)
+  // This week's points (resets every Monday) — sorted by points descending so the
+  // top scorer is at the top, and always render Team 1 first, Team 2 second.
+  const weekKey = getCurrentWeekKey()
   const sortedTeams = teams
     .map((team) => ({
       ...team,
-      members: [...team.members].sort((a, b) => b.points - a.points),
+      members: [...team.members]
+        .map((m) => ({ ...m, points: getWeeklyPoints(team, weekKey)[m.id] ?? 0 }))
+        .sort((a, b) => b.points - a.points),
     }))
     .sort(
       (a, b) =>
@@ -224,6 +250,7 @@ export default function DeveloperDashboard() {
     { id: 'projects', label: 'Projects', icon: Briefcase },
     { id: 'earnings', label: 'Earnings', icon: Wallet },
     { id: 'teams', label: 'Team Points', icon: Trophy },
+    { id: 'totalPoints', label: 'Total Points', icon: Medal },
     { id: 'messages', label: 'Messages', icon: MessageCircle },
   ] as const
 
@@ -386,6 +413,8 @@ export default function DeveloperDashboard() {
               <h2 className="text-xl font-black text-white">Team Points</h2>
             </div>
 
+            <WeekPointsBadge />
+
             {loadingTeams ? (
               <LoadingState label="Loading teams..." />
             ) : sortedTeams.length === 0 ? (
@@ -463,6 +492,13 @@ export default function DeveloperDashboard() {
                 })}
               </div>
             )}
+          </section>
+        )}
+
+        {/* Total Points view */}
+        {activeView === 'totalPoints' && (
+          <section className="mt-6">
+            <TotalPointsTable />
           </section>
         )}
 
