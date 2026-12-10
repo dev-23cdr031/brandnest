@@ -41,6 +41,10 @@ const statusOptions: Ticket['status'][] = [
   'Closed',
 ]
 
+function isTicketStatus(status: string): status is Ticket['status'] {
+  return statusOptions.some((option) => option === status)
+}
+
 const priorityStyles: Record<Ticket['priority'], string> = {
   Low: 'bg-blue-500/10 text-blue-300 border-blue-400/30',
   Medium: 'bg-amber-500/10 text-amber-300 border-amber-400/30',
@@ -118,15 +122,22 @@ export default function AdminTicketsPage() {
     }
   }, [authorized])
 
-  const handleUpdateTicket = async (ticket: Ticket, field: string, value: string) => {
+  const handleUpdateTicket = async <
+    Field extends 'status' | 'assigned_to' | 'admin_response',
+  >(
+    ticket: Ticket,
+    field: Field,
+    value: Ticket[Field],
+  ) => {
     setSaving(true)
     setError('')
     setMessage('')
 
-    const update: Record<string, unknown> = { [field]: value, updated_at: new Date().toISOString() }
+    const updatedAt = new Date().toISOString()
+    const update: Record<string, unknown> = { [field]: value, updated_at: updatedAt }
 
     if (field === 'status' && value === 'Resolved') {
-      update.resolved_at = new Date().toISOString()
+      update.resolved_at = updatedAt
     }
 
     const { error } = await supabase
@@ -143,7 +154,7 @@ export default function AdminTicketsPage() {
     setMessage(`Ticket "${ticket.title}" updated`)
     setTickets((prev) =>
       prev.map((t) =>
-        t.id === ticket.id ? { ...t, [field]: value, updated_at: update.updated_at } : t,
+        t.id === ticket.id ? { ...t, [field]: value, updated_at: updatedAt } : t,
       ),
     )
   }
@@ -363,9 +374,12 @@ export default function AdminTicketsPage() {
                         </label>
                         <select
                           value={ticket.status}
-                          onChange={(e) =>
-                            handleUpdateTicket(ticket, 'status', e.target.value)
-                          }
+                          onChange={(e) => {
+                            const status = e.target.value
+                            if (isTicketStatus(status)) {
+                              handleUpdateTicket(ticket, 'status', status)
+                            }
+                          }}
                           disabled={saving}
                           className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none transition focus:border-red-400"
                         >

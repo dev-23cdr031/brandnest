@@ -167,7 +167,11 @@ function TeamCard({ member, index }: { member: (typeof teamMembers)[number]; ind
             width={800}
             height={920}
             className="h-80 w-full object-cover transition duration-700 group-hover:scale-110 sm:h-96 lg:h-80 xl:h-96"
-            style={'imagePosition' in member && member.imagePosition ? { objectPosition: member.imagePosition } : undefined}
+            style={
+              'imagePosition' in member && typeof member.imagePosition === 'string'
+                ? { objectPosition: member.imagePosition }
+                : undefined
+            }
           />
         ) : (
           <div className="flex h-80 w-full items-center justify-center bg-gradient-to-br from-red-950 via-zinc-900 to-black sm:h-96 lg:h-80 xl:h-96">
@@ -336,7 +340,7 @@ export function TeamSection() {
           >
             <div className="absolute -left-8 top-8 h-32 w-32 rounded-full bg-red-500/25 blur-3xl" />
             <div className="overflow-hidden rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-3 shadow-[0_25px_100px_rgba(0,0,0,0.36)] backdrop-blur-2xl">
-              <div className="grid grid-cols-2 gap-3 rounded-[1.15rem] bg-black/70 p-2">
+              <div className="grid grid-cols-3 gap-2 rounded-[1.15rem] bg-black/70 p-2 sm:gap-3">
                 <Image
                   src="/team/photos/culture-award.jpg"
                   alt="Team members receiving an award"
@@ -351,6 +355,13 @@ export function TeamSection() {
                   height={1024}
                   className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
                 />
+                <Image
+                  src="/team/photos/iso-milestone.jpg"
+                  alt="Celebrating a BrandNest milestone"
+                  width={678}
+                  height={1024}
+                  className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
+                />
               </div>
             </div>
           </motion.div>
@@ -359,7 +370,7 @@ export function TeamSection() {
             <SectionHeading
               eyebrow="Our Milestone"
               title="BrandNest Is Officially Registered"
-              subtitle="A proud milestone in our journey. The registration of our firm marks a new chapter as we continue turning ideas into meaningful digital solutions."
+              subtitle="A proud milestone in our journey: BrandNest is officially registered and has received an ISO certificate. Together, these achievements mark a new chapter as we continue turning ideas into meaningful digital solutions."
             />
           </div>
         </div>

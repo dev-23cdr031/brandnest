@@ -86,6 +86,10 @@ function parseAmount(amount: string) {
   return isNaN(num) ? 0 : num
 }
 
+function isPaymentStatus(status: string): status is Payment['status'] {
+  return status === 'Pending' || status === 'Paid' || status === 'Partial' || status === 'Overdue'
+}
+
 function getMonthLabel(month: string) {
   const [y, m] = month.split('-')
   return new Date(parseInt(y), parseInt(m) - 1, 1).toLocaleDateString('en-IN', {
@@ -316,7 +320,6 @@ export default function AdminOurProjectsPage() {
 
   // ============ STATS ============
   const totalProjects = projects.length
-  const inProgressCount = projects.filter((p) => p.status === 'In Progress').length
   const completedCount = projects.filter((p) => p.status === 'Completed').length
   const totalValue = projects.reduce((sum, p) => sum + parseAmount(p.monthly_amount), 0)
   const activeCount = projects.filter((p) => p.status === 'Active').length
@@ -743,9 +746,12 @@ export default function AdminOurProjectsPage() {
                   </p>
                   <select
                     value={paymentForm.status}
-                    onChange={(e) =>
-                      setPaymentForm({ ...paymentForm, status: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const status = e.target.value
+                      if (isPaymentStatus(status)) {
+                        setPaymentForm({ ...paymentForm, status })
+                      }
+                    }}
                     className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-white outline-none transition focus:border-red-400"
                   >
                     <option value="Pending">Pending</option>
