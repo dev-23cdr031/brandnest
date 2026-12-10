@@ -17,6 +17,7 @@ import {
   Medal,
   MessageCircle,
   RefreshCw,
+  Ticket,
   Trophy,
   UsersRound,
   Wallet,
@@ -24,6 +25,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { isDeveloperEmail } from '@/lib/developers'
 import MessageCenter from '@/components/messages/MessageCenter'
+import Link from 'next/link'
 import {
   DashboardShell,
   DashboardHeader,
@@ -263,6 +265,15 @@ export default function DeveloperDashboard() {
         roleLabel="Full Stack Developer"
         onRefresh={handleRefresh}
         refreshing={refreshing}
+        extraActions={
+          <Link
+            href="/developer/tickets"
+            className="inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-2 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/20 sm:px-4"
+          >
+            <Ticket className="h-4 w-4" />
+            <span className="hidden sm:inline">Raise a Ticket</span>
+          </Link>
+        }
       />
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

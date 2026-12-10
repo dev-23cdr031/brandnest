@@ -13,6 +13,7 @@ import {
   Loader2,
   LogIn,
   Plus,
+  Ticket,
   Trash2,
   Trophy,
   UserRound,
@@ -323,6 +324,13 @@ export default function AdminDevelopersPage() {
             >
               <Trophy className="h-4 w-4" />
               Teams
+            </Link>
+            <Link
+              href="/admin/tickets"
+              className="inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/20"
+            >
+              <Ticket className="h-4 w-4" />
+              Tickets
             </Link>
             <Link
               href="/login"

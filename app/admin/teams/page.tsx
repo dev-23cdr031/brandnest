@@ -11,6 +11,7 @@ import {
   Loader2,
   LogIn,
   Plus,
+  Ticket,
   Trophy,
   Users,
   X,
@@ -298,6 +299,13 @@ export default function AdminTeamsPage() {
             >
               <LayoutDashboard className="h-4 w-4" />
               Dashboard
+            </Link>
+            <Link
+              href="/admin/tickets"
+              className="inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/20"
+            >
+              <Ticket className="h-4 w-4" />
+              Tickets
             </Link>
             <Link
               href="/login"

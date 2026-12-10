@@ -4,19 +4,18 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ArrowRight, BadgeCheck, Loader2, Mail, UserPlus } from 'lucide-react'
+import { EmailOtpForm } from '@/components/auth/EmailOtpForm'
 import { supabase } from '@/lib/supabase'
 
 export default function SignupPage() {
-  const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [pendingEmail, setPendingEmail] = useState('')
   const [form, setForm] = useState({
     name: '',
     email: '',
     phone: '',
-    password: '',
     project: '',
   })
 
@@ -30,10 +29,11 @@ export default function SignupPage() {
     setError('')
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.password,
+    const email = form.email.trim()
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
       options: {
+        shouldCreateUser: true,
         data: {
           full_name: form.name,
           phone: form.phone,
@@ -49,9 +49,7 @@ export default function SignupPage() {
       return
     }
 
-    if (data.user) {
-      router.push('/login?signup=success')
-    }
+    setPendingEmail(email)
   }
 
   return (
@@ -84,10 +82,12 @@ export default function SignupPage() {
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/15 text-red-200">
             <UserPlus className="h-7 w-7" />
           </div>
-          <h2 className="mt-5 text-3xl font-black text-white">Customer Sign Up</h2>
-          <p className="mt-2 text-sm leading-6 text-white/62">Fill in your details. Order requests are routed to the admin page.</p>
+          <h2 className="mt-5 text-3xl font-black text-white">{pendingEmail ? 'Verify your email' : 'Customer Sign Up'}</h2>
+          <p className="mt-2 text-sm leading-6 text-white/62">{pendingEmail ? 'Your account is just one step away.' : 'Fill in your details and verify your email to create your account.'}</p>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+          {pendingEmail ? (
+            <EmailOtpForm email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
+          ) : <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             <label className="block">
               <span className="text-sm font-semibold text-white/75">Full name</span>
               <input
@@ -120,17 +120,6 @@ export default function SignupPage() {
               />
             </label>
             <label className="block">
-              <span className="text-sm font-semibold text-white/75">Password</span>
-              <input
-                required
-                type="password"
-                value={form.password}
-                onChange={update('password')}
-                placeholder="Create password"
-                className="mt-2 w-full rounded-xl border border-white/10 bg-black/35 px-4 py-3 text-white outline-none transition placeholder:text-white/35 focus:border-red-400"
-              />
-            </label>
-            <label className="block">
               <span className="text-sm font-semibold text-white/75">Project need</span>
               <textarea
                 value={form.project}
@@ -153,10 +142,10 @@ export default function SignupPage() {
               className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-700 to-red-500 px-5 py-3.5 font-semibold text-white shadow-[0_20px_70px_rgba(220,38,38,0.32)] transition hover:from-red-600 hover:to-red-400 disabled:opacity-60"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-              {loading ? 'Creating Account...' : 'Create Account'}
+              {loading ? 'Sending Code...' : 'Send Verification Code'}
               {!loading && <ArrowRight className="h-4 w-4" />}
             </button>
-          </form>
+          </form>}
 
           <p className="mt-6 text-center text-sm text-white/60">
             Already have an account?{' '}

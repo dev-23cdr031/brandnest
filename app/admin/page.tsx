@@ -30,6 +30,7 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Ticket,
   Trash2,
   Trophy,
   UserRound,
@@ -1455,6 +1456,14 @@ export default function AdminPage() {
               <span className="hidden sm:inline">Refresh</span>
             </button>
             <Link
+              href="/admin/our-projects"
+              aria-label="Our Projects"
+              className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20"
+            >
+              <Briefcase className="h-4 w-4" />
+              Our Projects
+            </Link>
+            <Link
               href="/login"
               aria-label="Logout"
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/10 sm:px-4"
@@ -1487,6 +1496,20 @@ export default function AdminPage() {
                   {label}
                 </button>
               ))}
+              <Link
+                href="/admin/tickets"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 hover:bg-white/8 hover:text-white transition border border-white/10"
+              >
+                <Ticket className="h-4 w-4 text-blue-400" />
+                Tickets
+              </Link>
+              <Link
+                href="/admin/our-projects"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 hover:bg-white/8 hover:text-white transition border border-white/10"
+              >
+                <Briefcase className="h-4 w-4 text-amber-400" />
+                Our Projects
+              </Link>
             </div>
           </nav>
 

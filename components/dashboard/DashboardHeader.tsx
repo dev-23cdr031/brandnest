@@ -10,6 +10,7 @@ type DashboardHeaderProps = {
   onRefresh?: () => void
   refreshing?: boolean
   showAdminLink?: boolean
+  extraActions?: React.ReactNode
 }
 
 export function DashboardHeader({
@@ -20,6 +21,7 @@ export function DashboardHeader({
   onRefresh,
   refreshing = false,
   showAdminLink = false,
+  extraActions,
 }: DashboardHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0a0a0a]/90 backdrop-blur-xl">
@@ -43,7 +45,7 @@ export function DashboardHeader({
 
         {/* Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          {/* User chip - name always visible, role on desktop */}
+          {extraActions}
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-2 py-1 sm:px-4 sm:py-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-500 to-red-700 text-xs font-black text-white sm:h-8 sm:w-8 sm:text-sm">
               {userName.charAt(0).toUpperCase()}

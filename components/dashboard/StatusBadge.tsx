@@ -22,6 +22,12 @@ const statusColorMap: Record<string, string> = {
   // Developer
   Paid: 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30',
   Pending: 'bg-amber-500/10 text-amber-300 border-amber-400/30',
+
+  // Support Tickets
+  Open: 'bg-blue-500/10 text-blue-300 border-blue-400/30',
+  'In Progress': 'bg-amber-500/10 text-amber-300 border-amber-400/30',
+  Resolved: 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30',
+  Closed: 'bg-slate-500/10 text-slate-300 border-slate-400/30',
 }
 
 export function StatusBadge({ status, className = '' }: StatusBadgeProps) {

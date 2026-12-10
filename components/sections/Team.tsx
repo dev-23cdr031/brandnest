@@ -11,18 +11,15 @@ import {
   Check,
   Crown,
   Globe2,
-  Lightbulb,
   Mail,
-  Palette,
   Rocket,
   Sparkles,
-  Users,
 } from 'lucide-react'
 
 const teamMembers = [
   {
     name: 'Dev Dharrshan S',
-    role: 'CEO',
+    role: 'Founder & CEO',
     title: 'Head of Innovation & Technology',
     age: 22,
     skills: ['Web Development', 'AI Solutions', 'Project Management'],
@@ -33,67 +30,9 @@ const teamMembers = [
     accent: 'from-red-500 to-white',
   },
   {
-    name: 'Avaneesh R',
-    role: 'CTO',
-    title: 'Lead Mobile Application Architect',
-    age: 22,
-    skills: ['Android Development', 'Flutter', 'API Integration'],
-    bio: 'Passionate about building high-performance mobile applications.',
-    email: 'avaneeshr.23csd@kongu.edu',
-    linkedin: 'https://www.linkedin.com/in/avaneesh-ravi-7387062a6/',
-    image: '/team/photos/avaneesh-r.jpg',
-    accent: 'from-red-400 to-zinc-100',
-  },
-  {
-    name: 'Arvind',
-    role: 'CDO',
-    title: 'Head of UI/UX & Product Design',
-    age: 22,
-    skills: ['Figma', 'UI Design', 'User Experience'],
-    bio: 'Creating intuitive and visually appealing digital experiences.',
-    email: 'arvindr.23cse@kongu.edu',
-    linkedin: 'https://www.linkedin.com/in/arvindravi05/',
-    image: '/team/photos/arvind-r.jpg',
-    accent: 'from-white to-red-300',
-  },
-  {
-    name: 'Karupuchaamy Aishwarya',
-    role: 'CCO',
-    title: 'Brand Strategy & Creative Director',
-    age: 22,
-    skills: ['Branding', 'Poster Design', 'Logo Design'],
-    bio: 'Building memorable brand identities through creative design.',
-    email: 'karuppuchamyaishwarya.22cse@kongu.edu',
-    linkedin: 'https://www.linkedin.com/in/aishwarya-karuppuchamy/',
-    image: '/team/photos/karupachamy-aishwarya.jpg',
-    accent: 'from-red-500 to-rose-100',
-  },
-  {
-    name: 'Ridhesha',
-    role: 'DIRECTOR',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/ridhesha.jpg',
-    accent: 'from-white to-red-300',
-  },
-  {
-    name: 'Rhea',
-    role: 'ASST. DIRECTOR',
-    title: 'HR Manager & Full Stack Developer',
-    skills: ['People Operations', 'Web Development', 'Team Coordination'],
-    bio: 'Supporting the team through people operations and full stack development.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/rhea.jpg',
-    accent: 'from-red-400 to-zinc-100',
-  },
-  {
     name: 'Ranjani P',
-    role: 'BUSINESS HEAD',
-    title: 'Head of Business Development & Operations',
+    role: 'CO FOUNDER & CCO',
+    title: 'Co-Founder & Chief Creative Officer',
     skills: ['Web Development', 'People Operations', 'Team Coordination'],
     bio: 'Driving business growth and leading strategic operations for the team.',
     email: undefined,
@@ -102,140 +41,15 @@ const teamMembers = [
     accent: 'from-red-300 to-white',
   },
   {
-    name: 'Ranjith NB',
-    role: 'ASST. BUSINESS HEAD',
-    title: 'Assistant Business Head & Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Supporting business growth and full stack development initiatives.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/ranjith-nb.jpg',
-    accent: 'from-white to-red-300',
-  },
-  {
-    name: 'Roshini M',
-    role: 'DEVELOPER',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/roshini-m.jpg',
-    accent: 'from-red-300 to-white',
-  },
-  {
-    name: 'Prakalya SB',
-    role: 'DEVELOPER',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/prakalya-sb.jpg',
-    accent: 'from-red-300 to-white',
-  },
-  {
-    name: 'Gokul Shankar',
-    role: 'CRM',
-    title: 'Customer Relationship Manager',
-    skills: ['Client Relations', 'Communication', 'Customer Success'],
-    bio: 'Creating strong client relationships and ensuring a smooth customer experience.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/gokul-shankar.jpg',
-    imagePosition: '50% 32%',
-    accent: 'from-red-500 to-zinc-50',
-  },
-  {
-    name: 'Gokula Varshini K',
-    role: 'DEVELOPER',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/gokula-varshini-k.jpg',
-    imagePosition: '50% 28%',
-    accent: 'from-white to-red-300',
-  },
-  {
-    name: 'Priyanka B',
-    role: 'DEVELOPER',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/priyanka.jpg',
-    accent: 'from-red-500 to-rose-100',
-  },
-  {
-    name: 'Devv Sharann S',
-    role: 'DEVELOPER',
-    title: 'Full Stack Developer',
-    skills: ['Web Development', 'API Integration', 'Problem Solving'],
-    bio: 'Building reliable end-to-end digital experiences for every project.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/devv-sharann.jpg',
-    accent: 'from-red-400 to-zinc-100',
-  },
-  {
-    name: 'Keerthi Ratna',
-    role: 'CRM',
-    title: 'Customer Relationship Manager',
-    skills: ['Client Relations', 'Communication', 'Customer Success'],
-    bio: 'Creating strong client relationships and ensuring a smooth customer experience.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/keerthi-ratna.jpg',
-    accent: 'from-white to-red-300',
-  },
-  {
-    name: 'Dhavanithi M',
-    role: 'HR',
-    title: 'HR Manager',
-    skills: ['People Operations', 'Team Coordination', 'Communication'],
-    bio: 'Supporting a positive and well-coordinated team experience.',
-    email: undefined,
-    linkedin: undefined,
-    image: '/team/photos/dhavanithi-m.jpg',
-    imagePosition: '50% 30%',
-    accent: 'from-white to-red-300',
-  },
-  {
     name: 'Manju Sri',
-    role: 'TESTER',
-    title: 'Project Tester',
-    skills: ['Quality Assurance', 'Testing', 'Problem Solving'],
-    bio: 'Helping ensure each project is polished, reliable, and ready to launch.',
+    role: 'CFO',
+    title: 'Chief Financial Officer',
+    skills: ['Financial Strategy', 'Budget Planning', 'Business Operations'],
+    bio: 'Guiding financial strategy and supporting sustainable growth across the business.',
     email: undefined,
     linkedin: undefined,
     image: '/team/photos/manju-sri.png',
     accent: 'from-red-500 to-rose-100',
-  },
-]
-
-const cultureCards = [
-  {
-    title: 'Teamwork',
-    text: 'Disciplined collaboration across strategy, design, engineering, and launch.',
-    icon: Users,
-  },
-  {
-    title: 'Innovation',
-    text: 'We test bold ideas quickly and turn the strongest ones into real business value.',
-    icon: Lightbulb,
-  },
-  {
-    title: 'Creativity',
-    text: 'Every interface, campaign, and brand moment is shaped to feel memorable.',
-    icon: Palette,
-  },
-  {
-    title: 'Leadership',
-    text: 'Clear ownership, confident communication, and high standards from day one.',
-    icon: Crown,
   },
 ]
 
@@ -522,13 +336,20 @@ export function TeamSection() {
           >
             <div className="absolute -left-8 top-8 h-32 w-32 rounded-full bg-red-500/25 blur-3xl" />
             <div className="overflow-hidden rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-3 shadow-[0_25px_100px_rgba(0,0,0,0.36)] backdrop-blur-2xl">
-              <div className="rounded-[1.15rem] bg-black/70 p-2">
+              <div className="grid grid-cols-2 gap-3 rounded-[1.15rem] bg-black/70 p-2">
                 <Image
-                  src="/team/photos/team-culture.jpg"
-                  alt="Team culture group photo"
-                  width={1400}
-                  height={900}
-                  className="h-auto max-h-[46rem] w-full rounded-[0.9rem] object-contain"
+                  src="/team/photos/culture-award.jpg"
+                  alt="Team members receiving an award"
+                  width={818}
+                  height={1280}
+                  className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
+                />
+                <Image
+                  src="/team/photos/registration-celebration.jpg"
+                  alt="Celebrating the firm's registration"
+                  width={472}
+                  height={1024}
+                  className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
                 />
               </div>
             </div>
@@ -536,33 +357,10 @@ export function TeamSection() {
 
           <div>
             <SectionHeading
-              eyebrow="Our Culture"
-              title="More Than A Team, We Are A Family"
-              subtitle="We believe in collaboration, innovation, continuous learning, and delivering excellence in every project we undertake."
+              eyebrow="Our Milestone"
+              title="BrandNest Is Officially Registered"
+              subtitle="A proud milestone in our journey. The registration of our firm marks a new chapter as we continue turning ideas into meaningful digital solutions."
             />
-
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
-              {cultureCards.map((item, index) => {
-                const Icon = item.icon
-                return (
-                  <motion.article
-                    key={item.title}
-                    className="rounded-[1.25rem] border border-white/10 bg-white/[0.055] p-5 backdrop-blur-xl"
-                    initial={{ opacity: 0, y: 24 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.35 }}
-                    transition={{ duration: 0.48, delay: index * 0.07 }}
-                    whileHover={{ y: -6, boxShadow: '0 0 45px rgba(220,38,38,0.16)' }}
-                  >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-500/12 text-red-200 ring-1 ring-red-400/20">
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h3 className="mt-5 text-xl font-bold text-white">{item.title}</h3>
-                    <p className="mt-3 text-sm leading-6 text-white/68">{item.text}</p>
-                  </motion.article>
-                )
-              })}
-            </div>
           </div>
         </div>
       </section>

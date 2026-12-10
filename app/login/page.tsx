@@ -4,29 +4,25 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense } from 'react'
 import { ArrowRight, Loader2, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react'
+import { EmailOtpForm } from '@/components/auth/EmailOtpForm'
 import { supabase } from '@/lib/supabase'
-import { getRole, getDashboardPath } from '@/lib/roles'
 
 function LoginForm() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const signupSuccess = searchParams.get('signup') === 'success'
+  const [pendingEmail, setPendingEmail] = useState('')
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+    const normalizedEmail = email.trim()
+    const { error } = await supabase.auth.signInWithOtp({
+      email: normalizedEmail,
+      options: { shouldCreateUser: false },
     })
 
     setLoading(false)
@@ -36,12 +32,7 @@ function LoginForm() {
       return
     }
 
-    if (data.user) {
-      // Dynamically determine the user's role and redirect to their dashboard
-      const role = getRole(data.user.email)
-      const dashboardPath = getDashboardPath(data.user.email)
-      router.push(dashboardPath)
-    }
+    setPendingEmail(normalizedEmail)
   }
 
   return (
@@ -57,16 +48,12 @@ function LoginForm() {
       </div>
 
       <p className="mt-4 text-sm leading-6 text-white/60">
-        Enter your credentials and we'll automatically route you to your role's dashboard — whether you're an admin, HR manager, CRM manager, tester, developer, or customer.
+        Sign in with a one-time email code and we will route you to your role dashboard.
       </p>
 
-      {signupSuccess && (
-        <p className="mt-5 rounded-xl border border-green-400/30 bg-green-500/10 px-4 py-3 text-sm text-green-200">
-          Account created successfully! Please log in.
-        </p>
-      )}
-
-      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+      {pendingEmail ? (
+        <EmailOtpForm email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
+      ) : <form onSubmit={handleSubmit} className="mt-7 space-y-4">
         <label className="block">
           <span className="text-sm font-semibold text-white/75">Email address</span>
           <input
@@ -78,18 +65,6 @@ function LoginForm() {
             className="mt-2 w-full rounded-xl border border-white/10 bg-black/35 px-4 py-3 text-white outline-none transition placeholder:text-white/35 focus:border-red-400"
           />
         </label>
-        <label className="block">
-          <span className="text-sm font-semibold text-white/75">Password</span>
-          <input
-            required
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="mt-2 w-full rounded-xl border border-white/10 bg-black/35 px-4 py-3 text-white outline-none transition placeholder:text-white/35 focus:border-red-400"
-          />
-        </label>
-
         {error && (
           <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {error}
@@ -102,10 +77,10 @@ function LoginForm() {
           className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-700 to-red-500 px-5 py-3.5 font-semibold text-white shadow-[0_20px_70px_rgba(220,38,38,0.32)] transition hover:from-red-600 hover:to-red-400 disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
-          {loading ? 'Signing In...' : 'Sign In'}
+          {loading ? 'Sending Code...' : 'Send Sign-in Code'}
           {!loading && <ArrowRight className="h-4 w-4" />}
         </button>
-      </form>
+      </form>}
 
       <div className="mt-6 rounded-2xl border border-white/10 bg-black/25 p-4">
         <div className="flex items-center gap-2">
@@ -154,9 +129,7 @@ export default function LoginPage() {
           </p>
         </section>
 
-        <Suspense fallback={<div className="text-white/60">Loading...</div>}>
-          <LoginForm />
-        </Suspense>
+        <LoginForm />
       </div>
     </main>
   )
