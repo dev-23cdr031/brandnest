@@ -140,7 +140,7 @@ const perks = [
 ]
 
 const hiringSteps = [
-  { step: '1', title: 'Apply', text: 'Fill the application form below with your details and resume link.' },
+  { step: '1', title: 'Apply', text: 'Fill in the required details in the application form below.' },
   { step: '2', title: 'Screening', text: 'Our HR team reviews your profile and reaches out within 3–5 working days.' },
   { step: '3', title: 'Task Round', text: 'A short technical or domain task to showcase your real skills.' },
   { step: '4', title: 'Interview', text: 'A friendly conversation with the team lead about you and your work.' },
@@ -163,21 +163,21 @@ const initialForm = {
   email: '',
   phone: '',
   college: '',
-  qualification: 'B.E / B.Tech',
-  graduationYear: '2026',
+  qualification: '',
+  graduationYear: '',
   position: '',
-  jobType: 'Full-time',
-  experienceLevel: 'Fresher',
-  yearsExperience: '0',
+  jobType: '',
+  experienceLevel: '',
+  yearsExperience: '',
   skills: '',
   portfolio: '',
   github: '',
   linkedin: '',
   resume: '',
-  workLocation: 'Remote',
+  workLocation: '',
   availableFrom: '',
   coverLetter: '',
-  heardFrom: 'LinkedIn',
+  heardFrom: '',
   consent: false,
 }
 
@@ -461,8 +461,7 @@ export function CareersSection() {
               Tell us about yourself
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-white/60">
-              Fill in every detail below — the more we know about you, the faster we can move your
-              application forward. Fields marked * are required.
+              Share what you can about yourself. Fields marked * are required; all other details are optional.
             </p>
           </div>
 
@@ -520,28 +519,31 @@ export function CareersSection() {
                   <h3 className="text-sm font-black uppercase tracking-[0.25em] text-red-400">Education & Background</h3>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <label className="block">
-                      <span className={labelClass}>College / Company *</span>
-                      <input required type="text" value={form.college} onChange={update('college')} placeholder="e.g. Kongu Engineering College" className={inputClass} />
+                      <span className={labelClass}>College / Company</span>
+                      <input type="text" value={form.college} onChange={update('college')} placeholder="e.g. Kongu Engineering College" className={inputClass} />
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Qualification *</span>
-                      <select required value={form.qualification} onChange={update('qualification')} className={inputClass}>
+                      <span className={labelClass}>Qualification</span>
+                      <select value={form.qualification} onChange={update('qualification')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select a qualification (optional)</option>
                         {qualifications.map((q) => (
                           <option key={q} value={q} className="bg-[#0c0c0c]">{q}</option>
                         ))}
                       </select>
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Graduation Year *</span>
-                      <select required value={form.graduationYear} onChange={update('graduationYear')} className={inputClass}>
+                      <span className={labelClass}>Graduation Year</span>
+                      <select value={form.graduationYear} onChange={update('graduationYear')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select a year (optional)</option>
                         {graduationYears.map((y) => (
                           <option key={y} value={y} className="bg-[#0c0c0c]">{y}</option>
                         ))}
                       </select>
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Experience Level *</span>
-                      <select required value={form.experienceLevel} onChange={update('experienceLevel')} className={inputClass}>
+                      <span className={labelClass}>Experience Level</span>
+                      <select value={form.experienceLevel} onChange={update('experienceLevel')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select experience (optional)</option>
                         {experienceLevels.map((lvl) => (
                           <option key={lvl} value={lvl} className="bg-[#0c0c0c]">{lvl}</option>
                         ))}
@@ -552,8 +554,8 @@ export function CareersSection() {
                       <input type="text" value={form.yearsExperience} onChange={update('yearsExperience')} placeholder="e.g. 1.5" className={inputClass} />
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Key Skills *</span>
-                      <input required type="text" value={form.skills} onChange={update('skills')} placeholder="e.g. React, Figma, SEO (comma separated)" className={inputClass} />
+                      <span className={labelClass}>Key Skills</span>
+                      <input type="text" value={form.skills} onChange={update('skills')} placeholder="e.g. React, Figma, SEO (comma separated)" className={inputClass} />
                     </label>
                   </div>
                 </div>
@@ -573,16 +575,18 @@ export function CareersSection() {
                       </select>
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Job Type *</span>
-                      <select required value={form.jobType} onChange={update('jobType')} className={inputClass}>
+                      <span className={labelClass}>Job Type</span>
+                      <select value={form.jobType} onChange={update('jobType')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select a job type (optional)</option>
                         {jobTypes.map((t) => (
                           <option key={t} value={t} className="bg-[#0c0c0c]">{t}</option>
                         ))}
                       </select>
                     </label>
                     <label className="block">
-                      <span className={labelClass}>Preferred Work Location *</span>
-                      <select required value={form.workLocation} onChange={update('workLocation')} className={inputClass}>
+                      <span className={labelClass}>Preferred Work Location</span>
+                      <select value={form.workLocation} onChange={update('workLocation')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select a location (optional)</option>
                         {workLocations.map((loc) => (
                           <option key={loc} value={loc} className="bg-[#0c0c0c]">{loc}</option>
                         ))}
@@ -596,8 +600,8 @@ export function CareersSection() {
                   <h3 className="text-sm font-black uppercase tracking-[0.25em] text-red-400">Portfolio & Profiles</h3>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <label className="block">
-                      <span className={labelClass}>Resume Link (Google Drive / Dropbox) *</span>
-                      <input required type="url" value={form.resume} onChange={update('resume')} placeholder="https://drive.google.com/..." className={inputClass} />
+                      <span className={labelClass}>Resume Link (Google Drive / Dropbox)</span>
+                      <input type="url" value={form.resume} onChange={update('resume')} placeholder="https://drive.google.com/..." className={inputClass} />
                     </label>
                     <label className="block">
                       <span className={labelClass}>Portfolio / Website</span>
@@ -623,9 +627,8 @@ export function CareersSection() {
                       <input type="date" value={form.availableFrom} onChange={update('availableFrom')} className={inputClass} />
                     </label>
                     <label className="block sm:col-span-2">
-                      <span className={labelClass}>Why do you want to join Brandnest? *</span>
+                      <span className={labelClass}>Why do you want to join Brandnest?</span>
                       <textarea
-                        required
                         rows={5}
                         value={form.coverLetter}
                         onChange={update('coverLetter')}
@@ -634,8 +637,9 @@ export function CareersSection() {
                       />
                     </label>
                     <label className="block">
-                      <span className={labelClass}>How did you hear about us? *</span>
-                      <select required value={form.heardFrom} onChange={update('heardFrom')} className={inputClass}>
+                      <span className={labelClass}>How did you hear about us?</span>
+                      <select value={form.heardFrom} onChange={update('heardFrom')} className={inputClass}>
+                        <option value="" className="bg-[#0c0c0c]">Select an option (optional)</option>
                         {heardFromOptions.map((src) => (
                           <option key={src} value={src} className="bg-[#0c0c0c]">{src}</option>
                         ))}

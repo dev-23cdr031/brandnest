@@ -1307,8 +1307,8 @@ export default function HRPage() {
                           <span>Phone: {app.phone || '—'}</span>
                           <span>College/Company: {app.college_company || '—'}</span>
                           <span>Qualification: {app.qualification || '—'} ({app.graduation_year || '—'})</span>
-                          <span>Experience: {app.experience_level}{app.years_experience && app.years_experience !== '0' ? ` · ${app.years_experience} yrs` : ''}</span>
-                          <span>Job type: {app.job_type} · {app.work_location}</span>
+                          <span>Experience: {app.experience_level || '—'}{app.years_experience && app.years_experience !== '0' ? ` · ${app.years_experience} yrs` : ''}</span>
+                          <span>Job type: {app.job_type || '—'} · {app.work_location || '—'}</span>
                           <span className="sm:col-span-2">Skills: {app.skills || '—'}</span>
                           <span>Heard from: {app.heard_from || '—'}</span>
                           {app.available_from && <span>Available from: {formatDate(app.available_from)}</span>}

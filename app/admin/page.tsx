@@ -43,6 +43,7 @@ import { HR_EMAILS, CRM_EMAILS, TESTER_EMAILS, isAdminEmail } from '@/lib/roles'
 import { getDisplayName, type AppUser } from '@/lib/messages'
 import MessageCenter from '@/components/messages/MessageCenter'
 import { TotalPointsTable, WeekPointsBadge } from '@/components/dashboard'
+import { CustomerMessages } from '@/components/dashboard/CustomerMessages'
 
 // ============ TYPES ============
 type Order = {
@@ -485,7 +486,7 @@ export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false)
   const [userName, setUserName] = useState('')
   const [activeSection, setActiveSection] = useState<
-    'overview' | 'orders' | 'hr' | 'crm' | 'tester' | 'developers' | 'applications' | 'teams' | 'totalPoints' | 'messages'
+    'overview' | 'orders' | 'hr' | 'crm' | 'tester' | 'developers' | 'applications' | 'teams' | 'totalPoints' | 'messages' | 'customerMessages'
   >('overview')
   const [refreshing, setRefreshing] = useState(false)
 
@@ -1418,6 +1419,7 @@ export default function AdminPage() {
     { id: 'tester', label: 'Tester Management', icon: Bug, color: 'text-cyan-400', active: 'bg-cyan-600' },
     { id: 'developers', label: 'Developers', icon: Briefcase, color: 'text-purple-400', active: 'bg-purple-600' },
     { id: 'applications', label: 'Applications', icon: ClipboardList, color: 'text-orange-400', active: 'bg-orange-600' },
+    { id: 'customerMessages', label: 'Customer Messages', icon: Mail, color: 'text-sky-400', active: 'bg-sky-600' },
     { id: 'teams', label: 'Team Points', icon: Trophy, color: 'text-amber-400', active: 'bg-amber-600' },
     { id: 'totalPoints', label: 'Total Points', icon: Medal, color: 'text-yellow-400', active: 'bg-yellow-600' },
     { id: 'messages', label: 'Messages', icon: MessageCircle, color: 'text-pink-400', active: 'bg-pink-600' },
@@ -1557,6 +1559,7 @@ export default function AdminPage() {
           )}
 
           {/* ============ OVERVIEW ============ */}
+          {activeSection === 'customerMessages' && <CustomerMessages />}
           {activeSection === 'overview' && (
             <div className="space-y-6">
               {/* Welcome banner */}
@@ -3566,8 +3569,8 @@ export default function AdminPage() {
                             </span>
                             <span>College: {app.college_company || '—'}</span>
                             <span>Qualification: {app.qualification || '—'} ({app.graduation_year || '—'})</span>
-                            <span>Experience: {app.experience_level}{app.years_experience && app.years_experience !== '0' ? ` · ${app.years_experience} yrs` : ''}</span>
-                            <span>Job type: {app.job_type} · {app.work_location}</span>
+                            <span>Experience: {app.experience_level || '—'}{app.years_experience && app.years_experience !== '0' ? ` · ${app.years_experience} yrs` : ''}</span>
+                            <span>Job type: {app.job_type || '—'} · {app.work_location || '—'}</span>
                             <span className="sm:col-span-2">Skills: {app.skills || '—'}</span>
                             <span>Heard from: {app.heard_from || '—'}</span>
                             {app.available_from && <span>Available from: {formatDate(app.available_from)}</span>}

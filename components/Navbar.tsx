@@ -1,22 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
-  const [isScrolled, setIsScrolled] = useState(false)
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20)
-    }
-
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  const pathname = usePathname()
 
   const navLinks = [
     { href: '/services', label: 'Services' },
@@ -25,102 +17,113 @@ export function Navbar() {
     { href: '/contact', label: 'Contact' },
     { href: '/products', label: 'Products' },
     { href: '/my-orders', label: 'My Orders' },
+    { href: '/careers', label: 'Apply Now', cta: true },
+    { href: '/signup', label: 'Sign Up' },
   ]
 
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen])
+
   return (
-    <nav
-      className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-        isScrolled
-          ? 'bg-white/95 backdrop-blur-md shadow-lg border-b border-gray-200'
-          : 'bg-transparent'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <Image src="/brandnest-logo.png" alt="Brandnest logo" width={36} height={36} className="h-9 w-9 rounded-full object-cover" />
-            <span className="text-2xl font-bold gradient-text">Brandnest</span>
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-gray-200 bg-[#fffdfb] shadow-sm">
+      <nav aria-label="Primary navigation" className="mx-auto w-full px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"
+          >
+            <Image
+              src="/brandnest-logo.png"
+              alt="Brandnest logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-full object-cover"
+            />
+            <span className="gradient-text text-xl font-bold sm:text-2xl">Brandnest</span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-6">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`text-sm font-medium transition-colors ${
-                  isScrolled
-                    ? 'text-gray-700 hover:text-red-600'
-                    : 'text-white hover:text-primary-300'
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
-            <Link
-              href="/careers"
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-black shadow-lg transition hover:bg-amber-400 hover:shadow-premium"
-            >
-              Apply Now
-            </Link>
-            <Link
-              href="/signup"
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-red-700 hover:shadow-premium"
-            >
-              Sign Up
-            </Link>
-          </div>
+          <div className="hidden items-center gap-3 lg:flex xl:gap-5">
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`)
 
-          {/* Mobile menu button */}
-          <div className="md:hidden">
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className={`p-2 rounded-lg transition-colors ${
-                isScrolled
-                  ? 'text-gray-900 hover:bg-gray-100'
-                  : 'text-white hover:bg-white/20'
-              }`}
-            >
-              {isOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Navigation */}
-        {isOpen && (
-          <div className="md:hidden bg-white border-t border-gray-200 animate-slideInDown">
-            <div className="px-2 pt-2 pb-3 space-y-1">
-              {navLinks.map((link) => (
+              return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="block px-3 py-2 rounded-lg transition-colors text-gray-700 hover:bg-gray-100"
-                  onClick={() => setIsOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={
+                    link.cta
+                      ? `shrink-0 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                          isActive ? 'ring-2 ring-red-300 ring-offset-2' : ''
+                        }`
+                      : `shrink-0 whitespace-nowrap border-b-2 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                          isActive
+                            ? 'border-red-600 text-gray-950'
+                            : 'border-transparent text-gray-800 hover:border-red-300 hover:text-red-700'
+                        }`
+                  }
                 >
                   {link.label}
                 </Link>
-              ))}
-              <div className="px-3 py-2 space-y-2">
-                <Link
-                  href="/careers"
-                  className="block w-full rounded-lg bg-amber-500 px-4 py-2 text-center text-sm font-bold text-black hover:bg-amber-400"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Apply Now
-                </Link>
-                <Link
-                  href="/signup"
-                  className="block w-full rounded-lg bg-red-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-red-700"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Sign Up
-                </Link>
-              </div>
-            </div>
+              )
+            })}
           </div>
-        )}
-      </div>
-    </nav>
+
+          <button
+            type="button"
+            onClick={() => setIsOpen((open) => !open)}
+            aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isOpen}
+            aria-controls="mobile-navigation"
+            className="rounded-lg p-2 text-gray-900 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 lg:hidden"
+          >
+            {isOpen ? <X aria-hidden="true" size={24} /> : <Menu aria-hidden="true" size={24} />}
+          </button>
+        </div>
+
+        <div
+          id="mobile-navigation"
+          className={`absolute inset-x-0 top-16 max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-gray-200 bg-[#fffdfb] px-4 py-3 shadow-lg sm:px-6 lg:hidden ${
+            isOpen ? '' : 'hidden'
+          }`}
+        >
+          <div className="flex flex-col items-start gap-1">
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`)
+
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setIsOpen(false)}
+                  className={
+                    link.cta
+                      ? `mt-1 inline-flex min-h-11 items-center rounded-full bg-red-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                          isActive ? 'ring-2 ring-red-300 ring-offset-2' : ''
+                        }`
+                      : `inline-flex min-h-11 items-center border-b-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                          isActive
+                            ? 'border-red-600 text-gray-950'
+                            : 'border-transparent text-gray-800 hover:border-red-300 hover:text-red-700'
+                        }`
+                  }
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      </nav>
+    </header>
   )
 }

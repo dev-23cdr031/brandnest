@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion'
 import {
   ArrowRight,
@@ -214,7 +215,34 @@ function InquiryWizard() {
   const [budget, setBudget] = useState(25000)
   const [selectedAudience, setSelectedAudience] = useState('Startup')
   const [selectedService, setSelectedService] = useState('Website Development')
+  const [description, setDescription] = useState('')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
   const steps = ['Who Are You?', 'What Service Do You Need?', 'Budget Selection', 'Project Description', 'Contact Information']
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    form.set('source', 'wizard')
+    form.set('audience', selectedAudience)
+    form.set('service', selectedService)
+    form.set('budget', `₹${budget.toLocaleString('en-IN')}+`)
+    form.set('description', description)
+    setSubmitting(true)
+    setError('')
+    try {
+      await submitContact(form)
+      setSubmitted(true)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to send your message. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <FloatingField className="p-5 sm:p-7">
@@ -308,42 +336,85 @@ function InquiryWizard() {
 
         {step === 3 && (
           <textarea
+            aria-label="Project description"
             rows={8}
+            maxLength={5000}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
             className="mt-6 w-full resize-none rounded-[1.4rem] border border-red-300/20 bg-black/35 p-5 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60 focus:shadow-[0_0_50px_rgba(220,38,38,0.18)]"
             placeholder="Describe your idea, users, features, launch goals, and any references..."
           />
         )}
 
         {step === 4 && (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {['Name', 'Email', 'Phone Number'].map((label) => (
+          <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
+            {([
+              { label: 'Name', name: 'name', type: 'text', value: name, setValue: setName, required: true, maxLength: 120 },
+              { label: 'Email', name: 'email', type: 'email', value: email, setValue: setEmail, required: true, maxLength: 254 },
+              { label: 'Phone Number', name: 'phone', type: 'tel', value: phone, setValue: setPhone, required: false, maxLength: 50 },
+            ] as const).map((field) => (
               <input
-                key={label}
+                key={field.name}
+                name={field.name}
+                aria-label={field.label}
+                value={field.value}
+                onChange={(event) => field.setValue(event.target.value)}
+                required={field.required}
+                maxLength={field.maxLength}
                 className="rounded-2xl border border-white/10 bg-black/35 px-4 py-4 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60"
-                placeholder={label}
-                type={label === 'Email' ? 'email' : label === 'Phone Number' ? 'tel' : 'text'}
+                placeholder={field.label}
+                type={field.type}
               />
             ))}
-            <button className="group rounded-2xl bg-white px-5 py-4 font-black text-black transition hover:bg-red-50 sm:col-span-2">
-              Submit Project Request <Rocket className="ml-2 inline h-4 w-4 transition group-hover:translate-x-1" />
-            </button>
-          </div>
+            {submitted && <p role="status" className="text-green-300 sm:col-span-2">Your project request has been sent.</p>}
+            {submitted ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(0)
+                  setBudget(25000)
+                  setSelectedAudience('Startup')
+                  setSelectedService('Website Development')
+                  setDescription('')
+                  setName('')
+                  setEmail('')
+                  setPhone('')
+                  setSubmitted(false)
+                }}
+                className="rounded-2xl bg-white px-5 py-4 font-black text-black transition hover:bg-red-50 sm:col-span-2"
+              >
+                Start another request
+              </button>
+            ) : (
+              <button type="submit" disabled={submitting} className="group rounded-2xl bg-white px-5 py-4 font-black text-black transition hover:bg-red-50 disabled:opacity-50 sm:col-span-2">
+                {submitting ? 'Sending...' : 'Submit Project Request'} <Rocket className="ml-2 inline h-4 w-4 transition group-hover:translate-x-1" />
+              </button>
+            )}
+          </form>
         )}
       </motion.div>
 
+      {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
       <div className="mt-6 flex items-center justify-between gap-4">
         <button
           type="button"
-          onClick={() => setStep((value) => Math.max(value - 1, 0))}
+          onClick={() => { setError(''); setStep((value) => Math.max(value - 1, 0)) }}
           className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-bold text-white/80 transition hover:border-red-300/40 hover:text-white disabled:opacity-35"
-          disabled={step === 0}
+          disabled={step === 0 || submitted || submitting}
         >
           <ChevronLeft className="h-4 w-4" />
           Back
         </button>
         <button
           type="button"
-          onClick={() => setStep((value) => Math.min(value + 1, steps.length - 1))}
+          onClick={() => {
+            if (step === 3 && !description.trim()) {
+              setError('Please describe your project before continuing.')
+              return
+            }
+            setError('')
+            setStep((value) => Math.min(value + 1, steps.length - 1))
+          }}
           className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-[0_18px_60px_rgba(220,38,38,0.36)] transition hover:bg-red-500 disabled:opacity-35"
           disabled={step === steps.length - 1}
         >
@@ -352,6 +423,83 @@ function InquiryWizard() {
         </button>
       </div>
     </FloatingField>
+  )
+}
+
+async function submitContact(form: FormData) {
+  const response = await fetch('/api/contact', { method: 'POST', body: form })
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    throw new Error(typeof result?.error === 'string' ? result.error : 'Unable to send your message. Please try again.')
+  }
+}
+
+function ContactForm() {
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const element = event.currentTarget
+    const form = new FormData(element)
+    form.set('source', 'contact')
+    setSubmitting(true)
+    setSubmitted(false)
+    setError('')
+    try {
+      await submitContact(form)
+      element.reset()
+      setSubmitted(true)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to send your message. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-10 grid gap-4 rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-5 backdrop-blur-xl sm:grid-cols-2 lg:p-8">
+      {[
+        { label: 'Full Name', name: 'name', type: 'text', required: true, maxLength: 120 },
+        { label: 'Email', name: 'email', type: 'email', required: true, maxLength: 254 },
+        { label: 'Phone', name: 'phone', type: 'tel', required: false, maxLength: 50 },
+        { label: 'Company Name', name: 'company', type: 'text', required: false, maxLength: 200 },
+        { label: 'Service Required', name: 'service', type: 'text', required: false, maxLength: 200 },
+        { label: 'Preferred Budget', name: 'budget', type: 'text', required: false, maxLength: 100 },
+        { label: 'Deadline', name: 'deadline', type: 'text', required: false, maxLength: 100 },
+      ].map((field) => (
+        <input
+          key={field.name}
+          name={field.name}
+          type={field.type}
+          required={field.required}
+          maxLength={field.maxLength}
+          aria-label={field.label}
+          placeholder={`${field.label}${field.required ? ' *' : ''}`}
+          className="rounded-2xl border border-white/10 bg-black/35 px-4 py-4 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60"
+        />
+      ))}
+      <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-red-300/30 bg-red-500/8 px-4 py-4 font-semibold text-white/70 transition hover:border-red-300/60 hover:text-white">
+        <FileUp className="h-5 w-5 shrink-0 text-red-200" />
+        <span>Attachment (optional, max 5 MB)</span>
+        <input name="attachment" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt" className="min-w-0 max-w-full text-xs" />
+      </label>
+      <textarea
+        name="description"
+        aria-label="Project Description"
+        required
+        maxLength={5000}
+        rows={6}
+        placeholder="Project Description *"
+        className="rounded-2xl border border-white/10 bg-black/35 px-4 py-4 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60 sm:col-span-2"
+      />
+      {submitted && <p role="status" className="text-green-300 sm:col-span-2">Your message has been sent to our team.</p>}
+      {error && <p role="alert" className="text-sm text-red-300 sm:col-span-2">{error}</p>}
+      <button type="submit" disabled={submitting} className="rounded-full bg-white px-7 py-4 font-black text-black transition hover:bg-red-50 disabled:opacity-50 sm:col-span-2">
+        {submitting ? 'Sending...' : 'Launch My Project 🚀'}
+      </button>
+    </form>
   )
 }
 
@@ -573,29 +721,7 @@ export function ContactSection() {
         <div className="mx-auto max-w-7xl">
           <p className="text-sm font-bold uppercase tracking-[0.35em] text-red-300">Send A Message To Our Team</p>
           <h2 className="clear-heading mt-4 max-w-4xl text-4xl font-black text-white sm:text-5xl">Launch your project request through a premium command center.</h2>
-          <form className="mt-10 grid gap-4 rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-5 backdrop-blur-2xl sm:grid-cols-2 lg:p-8">
-            {['Full Name', 'Email', 'Phone', 'Company Name', 'Service Required', 'Preferred Budget', 'Deadline'].map((label) => (
-              <input
-                key={label}
-                type={label === 'Email' ? 'email' : label === 'Phone' ? 'tel' : 'text'}
-                placeholder={label}
-                className="rounded-2xl border border-white/10 bg-black/35 px-4 py-4 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60"
-              />
-            ))}
-            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-red-300/30 bg-red-500/8 px-4 py-4 font-semibold text-white/70 transition hover:border-red-300/60 hover:text-white">
-              <FileUp className="h-5 w-5 text-red-200" />
-              File Upload Option
-              <input type="file" className="hidden" />
-            </label>
-            <textarea
-              rows={6}
-              placeholder="Project Description"
-              className="rounded-2xl border border-white/10 bg-black/35 px-4 py-4 text-white outline-none transition placeholder:text-white/35 focus:border-red-300/60 sm:col-span-2"
-            />
-            <button className="rounded-full bg-white px-7 py-4 font-black text-black transition hover:bg-red-50 sm:col-span-2">
-              Launch My Project 🚀
-            </button>
-          </form>
+          <ContactForm />
         </div>
       </section>
 

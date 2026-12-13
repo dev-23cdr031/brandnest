@@ -5,11 +5,11 @@ those messages through Supabase's SMTP configuration; the app does not need a
 Resend API key. These dashboard settings are required before the new sign-in
 and sign-up forms will work.
 
-1. Verify `brandnestcompany.site` in Resend and create a sending API key. Do not
+1. Verify `brandnest.in` in Resend and create a sending API key. Do not
    commit or share the key in the application or repository.
 2. In the Supabase project, open **Authentication > Notifications > Email >
    SMTP Settings** and enable custom SMTP:
-   - Sender email: `no-reply@brandnestcompany.site`
+   - Sender email: `noreply@brandnest.in`
    - Sender name: `Brandnest`
    - Host: `smtp.resend.com`
    - Port: `465`

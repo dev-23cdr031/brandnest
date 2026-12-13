@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion, useInView, useScroll, useTransform } from 'framer-motion'
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
 import {
   ArrowRight,
@@ -128,9 +128,9 @@ const whyChooseUs = [
 ]
 
 const stats = [
-  { label: 'Services', value: 7, suffix: '+' },
-  { label: 'Fast Turnaround', value: 24, suffix: 'h' },
-  { label: 'Annual Support', value: 899, prefix: '₹', suffix: '/yr' },
+  { label: 'Services', value: 7, suffix: '+', icon: Layers3 },
+  { label: 'Fast Turnaround', value: 24, suffix: 'h', icon: Rocket },
+  { label: 'Annual Support', value: 899, prefix: '₹', suffix: '/yr', icon: ShieldCheck },
 ]
 
 function useCount(target: number, active: boolean) {
@@ -160,13 +160,16 @@ function useCount(target: number, active: boolean) {
 function AnimatedCounter({ value, prefix = '', suffix = '' }: { value: number; prefix?: string; suffix?: string }) {
   const ref = useRef<HTMLSpanElement | null>(null)
   const isInView = useInView(ref, { once: true, amount: 0.7 })
-  const count = useCount(value, isInView)
+  const reduceMotion = useReducedMotion()
+  const count = useCount(value, isInView && !reduceMotion)
 
   return (
-    <span ref={ref}>
-      {prefix}
-      {count}
-      {suffix}
+    <span ref={ref} aria-label={`${prefix}${value}${suffix}`}>
+      <span aria-hidden="true">
+        {prefix && <span className="mr-0.5 text-[0.65em] font-medium text-white/70">{prefix}</span>}
+        {reduceMotion ? value : count}
+        <span className="ml-1 text-[0.5em] font-medium tracking-normal text-white/60">{suffix}</span>
+      </span>
     </span>
   )
 }
@@ -447,23 +450,26 @@ export function ServicesPricingSection() {
               </Link>
             </div>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-3">
-              {stats.map((stat) => (
-                <motion.div
-                  key={stat.label}
-                  className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md"
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.7 }}
-                  transition={{ duration: 0.45 }}
-                >
-                  <div className="text-2xl font-black text-white">
-                    <AnimatedCounter value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
+            <dl className="relative mt-10 grid overflow-hidden rounded-2xl border border-white/10 bg-[linear-gradient(115deg,rgba(255,255,255,0.055),rgba(255,255,255,0.015))] px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:grid-cols-3 sm:px-0">
+              <div aria-hidden="true" className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-red-400/60 to-transparent" />
+              {stats.map((stat) => {
+                const Icon = stat.icon
+                return (
+                  <div
+                    key={stat.label}
+                    className="flex min-w-0 items-center justify-between gap-4 border-white/10 py-5 not-first:border-t sm:flex-col sm:items-start sm:gap-5 sm:px-5 sm:py-6 sm:not-first:border-t-0 sm:not-first:border-l"
+                  >
+                    <dt className="flex items-center gap-2.5 text-xs font-medium leading-5 text-white/70">
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+                      {stat.label}
+                    </dt>
+                    <dd className="shrink-0 whitespace-nowrap text-3xl font-semibold leading-none tracking-tight text-white tabular-nums sm:text-4xl">
+                      <AnimatedCounter value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
+                    </dd>
                   </div>
-                  <p className="mt-1 text-sm text-white/65">{stat.label}</p>
-                </motion.div>
-              ))}
-            </div>
+                )
+              })}
+            </dl>
           </motion.div>
 
           <motion.div

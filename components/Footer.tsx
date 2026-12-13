@@ -32,7 +32,7 @@ export function Footer() {
     <footer className="bg-gray-900 text-white">
       {/* Main Footer Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-5">
           {/* Brand */}
           <div className="col-span-1">
             <div className="mb-4 flex items-center gap-3">
@@ -80,6 +80,31 @@ export function Footer() {
               </ul>
             </div>
           ))}
+
+          {/* Account and conversion actions moved out of the primary navigation. */}
+          <div>
+            <h4 className="mb-4 font-semibold text-white">Get Started</h4>
+            <div className="flex flex-col items-start gap-3">
+              <Link
+                href="/my-orders"
+                className="text-sm text-gray-400 transition-colors hover:text-red-400"
+              >
+                My Orders
+              </Link>
+              <Link
+                href="/careers"
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+              >
+                Apply Now
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
+              >
+                Sign Up
+              </Link>
+            </div>
+          </div>
         </div>
 
         {/* Funding Partners */}
