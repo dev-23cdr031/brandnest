@@ -390,7 +390,36 @@ export function AboutPremiumSection() {
       </section>
 
       <section className="px-4 py-24 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto grid max-w-[92rem] gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
+          <div className="overflow-hidden rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-3 shadow-[0_25px_100px_rgba(0,0,0,0.36)] backdrop-blur-2xl">
+            <div className="grid grid-cols-3 gap-2 rounded-[1.15rem] bg-black/70 p-2 sm:gap-3">
+              <Image
+                src="/team/photos/culture-award.jpg"
+                alt="Team members receiving an award"
+                width={818}
+                height={1280}
+                sizes="(min-width: 1472px) 280px, (min-width: 1024px) 19vw, 30vw"
+                className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
+              />
+              <Image
+                src="/team/photos/registration-celebration.jpg"
+                alt="Celebrating the firm's registration"
+                width={472}
+                height={1024}
+                sizes="(min-width: 1472px) 280px, (min-width: 1024px) 19vw, 30vw"
+                className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
+              />
+              <Image
+                src="/team/photos/iso-milestone.jpg"
+                alt="Celebrating a BrandNest milestone"
+                width={678}
+                height={1024}
+                sizes="(min-width: 1472px) 280px, (min-width: 1024px) 19vw, 30vw"
+                className="aspect-[3/5] w-full rounded-[0.9rem] object-cover object-center"
+              />
+            </div>
+          </div>
+
           <motion.div initial={{ opacity: 0, x: 24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7 }}>
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-red-300">Team Spirit</p>
             <h2 className="clear-heading mt-4 bg-gradient-to-r from-white via-red-100 to-red-300 bg-clip-text text-4xl font-black tracking-tight text-transparent sm:text-5xl">
