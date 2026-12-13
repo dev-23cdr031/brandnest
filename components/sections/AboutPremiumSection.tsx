@@ -244,14 +244,7 @@ export function AboutPremiumSection() {
       </section>
 
       <section id="journey" className="px-4 py-24 sm:px-6 lg:px-8">
-        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
-          <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7 }} className="relative">
-            <div className="absolute -left-6 top-10 h-28 w-28 rounded-full bg-red-500/20 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-white/5 p-3 shadow-[0_25px_90px_rgba(0,0,0,0.28)] backdrop-blur-xl">
-              <Image src="/team/photos/our-story.jpg" alt="Our story" width={1200} height={1400} className="h-72 w-full rounded-[1.5rem] object-cover sm:h-[30rem] lg:h-[34rem]" />
-            </div>
-          </motion.div>
-
+        <div className="mx-auto max-w-3xl">
           <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7 }}>
             <SectionHeading
               eyebrow="Our Story"
@@ -397,17 +390,7 @@ export function AboutPremiumSection() {
       </section>
 
       <section className="px-4 py-24 sm:px-6 lg:px-8">
-        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <motion.div className="relative" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7 }}>
-            <div className="absolute -left-10 top-10 h-28 w-28 rounded-full bg-red-500/20 blur-3xl" />
-            <div className="absolute -right-8 bottom-8 h-24 w-24 rounded-full bg-white/10 blur-3xl" />
-            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-white/5 p-3 shadow-[0_28px_90px_rgba(0,0,0,0.3)] backdrop-blur-xl">
-              <Image src="/team/photos/team-spirit.jpg" alt="Team spirit" width={1200} height={1000} className="h-64 w-full rounded-[1.5rem] object-cover sm:h-[24rem] lg:h-[28rem]" />
-            </div>
-            <motion.div className="absolute left-6 top-6 h-14 w-14 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl" animate={{ rotate: [0, 12, 0], y: [0, -8, 0] }} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }} />
-            <motion.div className="absolute right-6 top-20 h-10 w-10 rounded-full bg-red-500/20" animate={{ scale: [1, 1.2, 1], y: [0, 8, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }} />
-          </motion.div>
-
+        <div className="mx-auto max-w-3xl">
           <motion.div initial={{ opacity: 0, x: 24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7 }}>
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-red-300">Team Spirit</p>
             <h2 className="clear-heading mt-4 bg-gradient-to-r from-white via-red-100 to-red-300 bg-clip-text text-4xl font-black tracking-tight text-transparent sm:text-5xl">
