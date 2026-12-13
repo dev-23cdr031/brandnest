@@ -209,46 +209,28 @@ export function CareersSection() {
     setLoading(true)
     setError('')
 
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data, error: insertError } = await supabase
-      .from('job_applications')
-      .insert([
-        {
-          full_name: form.fullName,
-          email: form.email,
-          phone: form.phone,
-          college_company: form.college,
-          qualification: form.qualification,
-          graduation_year: form.graduationYear,
-          position: form.position,
-          job_type: form.jobType,
-          experience_level: form.experienceLevel,
-          years_experience: form.yearsExperience,
-          skills: form.skills,
-          portfolio_url: form.portfolio,
-          github_url: form.github,
-          linkedin_url: form.linkedin,
-          resume_url: form.resume,
-          work_location: form.workLocation,
-          available_from: form.availableFrom || null,
-          cover_letter: form.coverLetter,
-          heard_from: form.heardFrom,
-          status: 'New',
-          user_id: user?.id ?? null,
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/api/applications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-      ])
-      .select('id')
-
-    setLoading(false)
-
-    if (insertError) {
-      setError(insertError.message)
-      return
+        body: JSON.stringify(form),
+      })
+      const result = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(result.error || 'Unable to submit your application. Please try again.')
+        return
+      }
+      setReferenceId(result.referenceId || 'BRN-NEW')
+      setSubmitted(true)
+    } catch {
+      setError('Unable to submit your application. Please try again.')
+    } finally {
+      setLoading(false)
     }
-
-    const id = (data as { id: string }[] | null)?.[0]?.id
-    setReferenceId(id ? `BRN-${id.slice(0, 8).toUpperCase()}` : 'BRN-NEW')
-    setSubmitted(true)
   }
 
   return (
@@ -470,16 +452,16 @@ export function CareersSection() {
               <div className="rounded-2xl border border-green-400/30 bg-green-500/10 p-8 text-center">
                 <CheckCircle2 className="mx-auto h-14 w-14 text-green-400" />
                 <h3 className="mt-4 text-2xl font-black text-white">Application Received!</h3>
-                <p className="mt-2 text-white/70">
+                <p className="mt-3 text-base leading-7 text-gray-100">
                   Thanks {form.fullName}! Your application for{' '}
                   <span className="font-bold text-green-300">{form.position || 'your chosen role'}</span> has been
                   submitted successfully.
                 </p>
-                <div className="mx-auto mt-6 max-w-md rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-white/70">
-                  <p>
-                    Reference ID: <span className="font-bold text-amber-300">{referenceId}</span>
+                <div className="mx-auto mt-6 max-w-md rounded-xl border border-white/15 bg-black/40 p-5 sm:p-6">
+                  <p className="text-base font-medium leading-7 text-gray-100">
+                    Reference ID: <span className="break-words font-bold text-amber-300">{referenceId}</span>
                   </p>
-                  <p className="mt-1">Our HR team will contact you via email or WhatsApp within 3–5 working days.</p>
+                  <p className="mt-3 text-base leading-7 text-gray-200">Our HR team will contact you via email or WhatsApp within 3–5 working days.</p>
                 </div>
                 <button
                   type="button"
