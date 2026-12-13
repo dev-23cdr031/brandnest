@@ -208,26 +208,38 @@ function OrderModal({ service, onClose }: { service: ServiceItem; onClose: () =>
     e.preventDefault()
     setLoading(true)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    const { error } = await supabase.from('orders').insert([
-      {
-        service: service.name,
-        price: service.price,
-        name: form.name,
-        company: form.company,
-        email: form.email,
-        phone: form.phone,
-        budget: form.budget,
-        details: form.details,
-        status: 'New',
-        user_id: user?.id,
-      },
-    ])
+    setError('')
+    const { data: { session } } = await supabase.auth.getSession()
+    let errorMessage = ''
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          service: service.name,
+          price: service.price,
+          name: form.name,
+          company: form.company,
+          email: form.email,
+          phone: form.phone,
+          budget: form.budget,
+          details: form.details,
+        }),
+      })
+      if (!res.ok) {
+        errorMessage = (await res.json().catch(() => null))?.error || 'Unable to place your order. Please try again.'
+      }
+    } catch {
+      errorMessage = 'Unable to place your order. Please check your connection and try again.'
+    }
 
     setLoading(false)
 
-    if (error) {
-      setError(error.message)
+    if (errorMessage) {
+      setError(errorMessage)
       return
     }
 
