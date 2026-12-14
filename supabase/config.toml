@@ -1,0 +1,2 @@
+[functions.corporate-mail-worker]
+verify_jwt = false

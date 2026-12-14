@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { recordConfirmedOutcome } from '@/app/api/analytics/_confirmed'
@@ -99,11 +100,11 @@ export async function POST(request: Request) {
     }
   }
 
-  const { error } = await supabaseAdmin.from('customer_messages').insert({
+  const { data: savedMessage, error } = await supabaseAdmin.from('customer_messages').insert({
     source, name, email, phone, company, audience, service, budget, deadline, description,
     attachment_path: attachmentPath,
     attachment_name: attachmentName,
-  })
+  }).select('id').single()
 
   if (error) {
     console.error('Contact message insert failed:', error.message)
@@ -112,6 +113,31 @@ export async function POST(request: Request) {
       if (cleanupError) console.error('Contact attachment cleanup failed:', cleanupError.message)
     }
     return NextResponse.json({ error: 'Unable to save your message. Please try again.' }, { status: 500 })
+  }
+
+  if (source === 'contact' && savedMessage?.id) {
+    try {
+      const ip = process.env.VERCEL === '1' ? request.headers.get('x-real-ip') : null
+      const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
+      if (ip && secret) {
+        const bucket = createHmac('sha256', secret).update(`contact-automation:${ip}`).digest('hex')
+        const { data: allowed, error: limitError } = await supabaseAdmin.rpc('corporate_mail_allow_request', {
+          p_bucket: bucket, p_limit: 3, p_window_seconds: 300,
+        })
+        if (limitError) {
+          console.error('Contact automation rate-limit check failed.')
+        } else if (allowed === true) {
+          const { error: automationError } = await supabaseAdmin.rpc('corporate_mail_trigger_contact_automation', {
+            p_source_message_id: savedMessage.id,
+          })
+          if (automationError) console.error('Contact automation enqueue failed.')
+        } else if (allowed !== false) {
+          console.error('Contact automation rate-limit check returned an invalid result.')
+        }
+      } else console.error('Contact automation skipped: trusted rate-limit configuration unavailable.')
+    } catch {
+      console.error('Contact automation enqueue failed.')
+    }
   }
 
   await recordConfirmedOutcome(request, source === 'wizard' ? 'contact-wizard' : 'contact')

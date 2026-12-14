@@ -1506,6 +1506,13 @@ export default function AdminPage() {
                 Tickets
               </Link>
               <Link
+                href="/admin/corporate-mail"
+                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+              >
+                <Mail className="h-4 w-4 text-red-400" />
+                Corporate Mail Centre
+              </Link>
+              <Link
                 href="/admin/analytics/overview"
                 className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
               >
