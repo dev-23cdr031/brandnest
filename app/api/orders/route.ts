@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { recordConfirmedOutcome } from '@/app/api/analytics/_confirmed'
 import {
   orderConfirmationHtml,
   orderConfirmationSubject,
@@ -80,6 +81,8 @@ export async function POST(request: Request) {
     console.error('Order insert failed:', error?.message)
     return NextResponse.json({ error: 'Unable to place your order. Please try again.' }, { status: 500 })
   }
+
+  await recordConfirmedOutcome(request, 'order')
 
   // The order is saved at this point; an email problem must not fail it.
   const apiKey = process.env.RESEND_API_KEY

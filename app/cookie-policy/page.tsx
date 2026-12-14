@@ -36,7 +36,7 @@ const page = {
     {
       id: 'analytics-cookies',
       title: 'Analytics Cookies',
-      body: 'Help us understand visitor behavior.',
+      body: 'Optional analytics is disabled by default. With your permission, our first-party analytics and Vercel Web Analytics measure public-page use and performance. Our analytics uses a random session identifier and collects no form values or account identifiers. The default retention period for our analytics data is 90 days; Vercel may use its own retention policy.',
       icon: 'bar-chart',
     },
     {
@@ -48,7 +48,7 @@ const page = {
     {
       id: 'managing-cookies',
       title: 'Managing Cookies',
-      body: 'Users can disable cookies through their browser settings. Please note that disabling cookies may affect certain website features.',
+      body: 'Use Analytics settings on any public page to allow, reject or withdraw analytics consent. We store your choice in local storage and use a server-side consent cookie; an analytics session identifier may be stored in session storage when allowed. Global Privacy Control and Do Not Track override consent and disable analytics. Browser storage controls can also clear these choices, though this may affect website features. Withdrawal stops future tracking; contact us about previously collected data.',
       icon: 'sliders',
     },
     {

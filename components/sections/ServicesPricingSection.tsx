@@ -5,6 +5,7 @@ import type { ChangeEvent, FormEvent } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
+import { analyticsEnabled, trackConversion, trackFormResult } from '@/lib/analytics/client'
 import {
   ArrowRight,
   BadgeCheck,
@@ -209,11 +210,12 @@ function OrderModal({ service, onClose }: { service: ServiceItem; onClose: () =>
     setLoading(true)
 
     setError('')
-    const { data: { session } } = await supabase.auth.getSession()
     let errorMessage = ''
     try {
+      const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch('/api/orders', {
         method: 'POST',
+        credentials: analyticsEnabled() ? 'same-origin' : 'omit',
         headers: {
           'Content-Type': 'application/json',
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
@@ -239,10 +241,13 @@ function OrderModal({ service, onClose }: { service: ServiceItem; onClose: () =>
     setLoading(false)
 
     if (errorMessage) {
+      trackFormResult('order', false)
       setError(errorMessage)
       return
     }
 
+    trackFormResult('order', true)
+    trackConversion('order_submitted')
     setSubmitted(true)
   }
 
@@ -306,7 +311,7 @@ function OrderModal({ service, onClose }: { service: ServiceItem; onClose: () =>
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
+          <form data-analytics-id="order" onSubmit={handleSubmit}>
             <div className="flex items-center gap-3 text-red-200">
               <Crown className="h-4 w-4" />
               <p className="text-xs font-semibold uppercase tracking-[0.32em]">Order Form</p>

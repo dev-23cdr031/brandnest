@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { ArrowRight, Loader2, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react'
 import { EmailOtpForm } from '@/components/auth/EmailOtpForm'
 import { supabase } from '@/lib/supabase'
+import { trackFormResult } from '@/lib/analytics/client'
 
 function LoginForm() {
   const [loading, setLoading] = useState(false)
@@ -23,11 +24,12 @@ function LoginForm() {
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
       options: { shouldCreateUser: false },
-    })
+    }).catch(() => ({ error: { message: 'Unable to send a code. Please try again.' } }))
 
     setLoading(false)
 
     if (error) {
+      trackFormResult('login', false)
       setError(error.message)
       return
     }
@@ -52,8 +54,8 @@ function LoginForm() {
       </p>
 
       {pendingEmail ? (
-        <EmailOtpForm email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
-      ) : <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <EmailOtpForm flow="login" email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
+      ) : <form data-analytics-id="login" onSubmit={handleSubmit} className="mt-7 space-y-4">
         <label className="block">
           <span className="text-sm font-semibold text-white/75">Email address</span>
           <input

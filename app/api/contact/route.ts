@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { recordConfirmedOutcome } from '@/app/api/analytics/_confirmed'
 
 const bucket = 'customer-message-attachments'
 const maxFileSize = 5 * 1024 * 1024
@@ -113,5 +114,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unable to save your message. Please try again.' }, { status: 500 })
   }
 
+  await recordConfirmedOutcome(request, source === 'wizard' ? 'contact-wizard' : 'contact')
   return NextResponse.json({ success: true }, { status: 201 })
 }

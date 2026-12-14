@@ -6,13 +6,15 @@ import { useRouter } from 'next/navigation'
 import { ArrowRight, Loader2, MailCheck } from 'lucide-react'
 import { getDashboardPath } from '@/lib/roles'
 import { supabase } from '@/lib/supabase'
+import { trackConversion, trackFormResult } from '@/lib/analytics/client'
 
 type EmailOtpFormProps = {
   email: string
+  flow: 'login' | 'signup'
   onChangeEmail: () => void
 }
 
-export function EmailOtpForm({ email, onChangeEmail }: EmailOtpFormProps) {
+export function EmailOtpForm({ email, flow, onChangeEmail }: EmailOtpFormProps) {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
@@ -24,21 +26,34 @@ export function EmailOtpForm({ email, onChangeEmail }: EmailOtpFormProps) {
     setError('')
     setMessage('')
     setLoading(true)
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token: code.trim(),
-      type: 'email',
-    })
+    let result: Awaited<ReturnType<typeof supabase.auth.verifyOtp>>
+    try {
+      result = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: 'email',
+      })
+    } catch {
+      setLoading(false)
+      trackFormResult(flow, false)
+      setError('Unable to verify your code. Please try again.')
+      return
+    }
+    const { data, error } = result
     setLoading(false)
 
     if (error) {
+      trackFormResult(flow, false)
       setError(error.message)
       return
     }
     if (!data.session || !data.user) {
+      trackFormResult(flow, false)
       setError('Verification did not create a session. Please try again.')
       return
     }
+    trackFormResult(flow, true)
+    trackConversion(flow === 'login' ? 'login_success' : 'signup_success')
     router.replace(getDashboardPath(data.user.email))
   }
 
@@ -59,7 +74,7 @@ export function EmailOtpForm({ email, onChangeEmail }: EmailOtpFormProps) {
   }
 
   return (
-    <form onSubmit={verify} className="mt-7 space-y-4">
+    <form data-analytics-id={flow} onSubmit={verify} className="mt-7 space-y-4">
       <p className="text-sm leading-6 text-white/70">
         Enter the code sent to <strong className="break-all text-white">{email}</strong>. Check your spam folder if it does not arrive.
       </p>

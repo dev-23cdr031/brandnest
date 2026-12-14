@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { ArrowRight, BadgeCheck, Loader2, Mail, UserPlus } from 'lucide-react'
 import { EmailOtpForm } from '@/components/auth/EmailOtpForm'
 import { supabase } from '@/lib/supabase'
+import { trackFormResult } from '@/lib/analytics/client'
 
 export default function SignupPage() {
   const [loading, setLoading] = useState(false)
@@ -40,11 +41,12 @@ export default function SignupPage() {
           project_need: form.project,
         },
       },
-    })
+    }).catch(() => ({ error: { message: 'Unable to send a code. Please try again.' } }))
 
     setLoading(false)
 
     if (error) {
+      trackFormResult('signup', false)
       setError(error.message)
       return
     }
@@ -86,8 +88,8 @@ export default function SignupPage() {
           <p className="mt-2 text-sm leading-6 text-white/62">{pendingEmail ? 'Your account is just one step away.' : 'Fill in your details and verify your email to create your account.'}</p>
 
           {pendingEmail ? (
-            <EmailOtpForm email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
-          ) : <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <EmailOtpForm flow="signup" email={pendingEmail} onChangeEmail={() => setPendingEmail('')} />
+          ) : <form data-analytics-id="signup" onSubmit={handleSubmit} className="mt-7 space-y-4">
             <label className="block">
               <span className="text-sm font-semibold text-white/75">Full name</span>
               <input

@@ -1,4 +1,4 @@
-import { Analytics } from '@vercel/analytics/next'
+import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
@@ -46,7 +46,7 @@ export default function RootLayout({
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} bg-white`}>
       <body className="font-sans antialiased bg-white text-gray-900">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <AnalyticsConsent />
       </body>
     </html>
   )

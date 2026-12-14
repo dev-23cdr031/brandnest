@@ -25,7 +25,7 @@ const page = {
         'Phone Number',
         'Company Information',
         'Project Requirements',
-        'Website Usage Analytics',
+        'Optional website usage analytics, only with your consent',
       ],
       icon: 'user',
     },
@@ -44,6 +44,19 @@ const page = {
       icon: 'mail-question',
     },
     {
+      id: 'analytics',
+      title: 'Optional Analytics and Controls',
+      body: 'If you opt in, we collect pseudonymous website analytics using random visitor and session identifiers, without attaching your account or form contents. This can include public pages visited, interaction and scroll measurements, device category, browser and operating system, a referral category derived from the referrer origin, performance metrics and form outcomes. We do not collect form field values, email addresses, names or one-time codes in our analytics. Analytics data has a default retention period of 90 days; hosting and third-party providers may apply their own retention policies.',
+      items: [
+        'Analytics is off until you allow it, including Vercel Web Analytics.',
+        'Use Analytics settings on public pages to withdraw or change your choice at any time.',
+        'Global Privacy Control and Do Not Track signals disable analytics even if previously allowed.',
+        'Analytics is paused for signed-in administrators and when account status cannot be verified; account information is not sent to analytics.',
+        'Withdrawing consent stops future analytics; contact us with privacy requests about previously collected data.',
+      ],
+      icon: 'bar-chart',
+    },
+    {
       id: 'data-protection',
       title: 'Data Protection',
       body: 'We implement security measures to protect your personal information against unauthorized access and misuse.',
@@ -53,7 +66,7 @@ const page = {
       id: 'third-party-services',
       title: 'Third Party Services',
       body: 'Our website may use trusted third-party services. These services may collect limited information according to their own privacy policies.',
-      items: ['Google Analytics', 'WhatsApp Integration', 'Email Services', 'Hosting Providers'],
+      items: ['Vercel Web Analytics (only with consent)', 'WhatsApp Integration', 'Email Services', 'Hosting Providers'],
       icon: 'bar-chart',
     },
     {

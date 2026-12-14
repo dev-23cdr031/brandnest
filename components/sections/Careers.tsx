@@ -24,6 +24,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { analyticsEnabled, trackConversion, trackFormResult } from '@/lib/analytics/client'
 
 type Opening = {
   id: string
@@ -203,6 +204,7 @@ export function CareersSection() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!form.consent) {
+      trackFormResult('application', false, 'validation')
       setError('Please accept the consent checkbox to submit your application.')
       return
     }
@@ -213,6 +215,7 @@ export function CareersSection() {
       const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch('/api/applications', {
         method: 'POST',
+        credentials: analyticsEnabled() ? 'same-origin' : 'omit',
         headers: {
           'Content-Type': 'application/json',
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
@@ -221,12 +224,16 @@ export function CareersSection() {
       })
       const result = await res.json().catch(() => ({}))
       if (!res.ok) {
+        trackFormResult('application', false)
         setError(result.error || 'Unable to submit your application. Please try again.')
         return
       }
       setReferenceId(result.referenceId || 'BRN-NEW')
+      trackFormResult('application', true)
+      trackConversion('application_submitted')
       setSubmitted(true)
     } catch {
+      trackFormResult('application', false)
       setError('Unable to submit your application. Please try again.')
     } finally {
       setLoading(false)
@@ -476,7 +483,7 @@ export function CareersSection() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-8">
+              <form data-analytics-id="application" onSubmit={handleSubmit} className="space-y-8">
                 {/* Personal details */}
                 <div>
                   <h3 className="text-sm font-black uppercase tracking-[0.25em] text-red-400">Personal Details</h3>

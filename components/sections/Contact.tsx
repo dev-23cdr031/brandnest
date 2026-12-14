@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion'
+import { analyticsEnabled, trackConversion, trackFormResult } from '@/lib/analytics/client'
 import {
   ArrowRight,
   Bot,
@@ -236,8 +237,11 @@ function InquiryWizard() {
     setError('')
     try {
       await submitContact(form)
+      trackFormResult('contact-wizard', true)
+      trackConversion('contact_submitted')
       setSubmitted(true)
     } catch (error) {
+      trackFormResult('contact-wizard', false)
       setError(error instanceof Error ? error.message : 'Unable to send your message. Please try again.')
     } finally {
       setSubmitting(false)
@@ -347,7 +351,7 @@ function InquiryWizard() {
         )}
 
         {step === 4 && (
-          <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
+          <form data-analytics-id="contact-wizard" onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
             {([
               { label: 'Name', name: 'name', type: 'text', value: name, setValue: setName, required: true, maxLength: 120 },
               { label: 'Email', name: 'email', type: 'email', value: email, setValue: setEmail, required: true, maxLength: 254 },
@@ -427,7 +431,7 @@ function InquiryWizard() {
 }
 
 async function submitContact(form: FormData) {
-  const response = await fetch('/api/contact', { method: 'POST', body: form })
+  const response = await fetch('/api/contact', { method: 'POST', body: form, credentials: analyticsEnabled() ? 'same-origin' : 'omit' })
   if (!response.ok) {
     const result = await response.json().catch(() => null)
     throw new Error(typeof result?.error === 'string' ? result.error : 'Unable to send your message. Please try again.')
@@ -449,9 +453,12 @@ function ContactForm() {
     setError('')
     try {
       await submitContact(form)
+      trackFormResult('contact', true)
+      trackConversion('contact_submitted')
       element.reset()
       setSubmitted(true)
     } catch (error) {
+      trackFormResult('contact', false)
       setError(error instanceof Error ? error.message : 'Unable to send your message. Please try again.')
     } finally {
       setSubmitting(false)
@@ -459,7 +466,7 @@ function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-10 grid gap-4 rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-5 backdrop-blur-xl sm:grid-cols-2 lg:p-8">
+    <form data-analytics-id="contact" onSubmit={handleSubmit} className="mt-10 grid gap-4 rounded-[1.7rem] border border-white/10 bg-white/[0.055] p-5 backdrop-blur-xl sm:grid-cols-2 lg:p-8">
       {[
         { label: 'Full Name', name: 'name', type: 'text', required: true, maxLength: 120 },
         { label: 'Email', name: 'email', type: 'email', required: true, maxLength: 254 },

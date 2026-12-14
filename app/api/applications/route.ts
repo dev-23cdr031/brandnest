@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { recordConfirmedOutcome } from '@/app/api/analytics/_confirmed'
 import {
   applicationConfirmationHtml,
   applicationConfirmationSubject,
@@ -93,6 +94,8 @@ export async function POST(request: Request) {
   }
 
   const referenceId = `BRN-${(saved.id as string).slice(0, 8).toUpperCase()}`
+
+  await recordConfirmedOutcome(request, 'application')
 
   // The application is saved at this point; an email problem must not fail it.
   const apiKey = process.env.RESEND_API_KEY
