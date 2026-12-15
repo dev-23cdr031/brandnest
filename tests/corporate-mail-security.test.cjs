@@ -12,6 +12,26 @@ const javascript = ts.transpileModule(source, {
 const loaded = { exports: {} }
 new Function('require', 'module', 'exports', javascript)(require, loaded, loaded.exports)
 
+test('Brandnest design survives email sanitization and keeps preview image privacy', () => {
+  const templateSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'corporate-mail', 'brandnest-template.ts'), 'utf8')
+  const compiled = ts.transpileModule(templateSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText
+  const template = { exports: {} }
+  new Function('require', 'module', 'exports', compiled)(require, template, template.exports)
+
+  const html = loaded.exports.sanitizeEmailHtml(template.exports.brandnestCorporateHtml)
+  assert.match(html, /src="https:\/\/brandnest\.in\/corporate-mail-logo\.png"/)
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'corporate-mail-logo.png')).subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  for (const name of ['Dev Dharrshan', 'Ranjani', 'Manju Sri']) {
+    assert.ok(html.includes(name))
+    assert.ok(template.exports.brandnestCorporateText.includes(name))
+  }
+  const preview = loaded.exports.sanitizePreviewHtml(template.exports.brandnestCorporateHtml)
+  assert.doesNotMatch(preview, /src=/)
+  assert.match(preview, /Brandnest logo/)
+})
+
 test('migration seeds the complete editable built-in template library without overwriting edits', () => {
   const rows = [...migration.matchAll(/\('([a-z-]+)', true, '([^']+)',/g)]
   assert.deepEqual(rows.map((match) => [match[1], match[2]]), [

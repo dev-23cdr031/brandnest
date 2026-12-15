@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react'
 import { isAdminEmail } from '@/lib/roles'
+import { brandnestCorporateHtml, brandnestCorporateText } from '@/lib/corporate-mail/brandnest-template'
 import { supabase } from '@/lib/supabase'
 import { isValidScheduleTime, minimumScheduleLocal } from './schedule-time'
 import { deliveryModeError, type DeliveryMode } from './delivery-mode'
@@ -1524,6 +1525,15 @@ export default function CorporateMailDashboard() {
                         <option value="">No template</option>
                         {composeTemplates.map((template, index) => <option key={String(template.id || index)} value={String(template.id || '')}>{String(template.name || 'Untitled template')}</option>)}
                       </select>
+                      <button type="button" onClick={() => {
+                        if ((html.trim() || plainText.trim()) && !window.confirm('Replace the current message body with the Brandnest design?')) return
+                        setTemplateId('')
+                        setHtml(brandnestCorporateHtml)
+                        setPlainText(brandnestCorporateText)
+                        requestCompositionPreview(brandnestCorporateHtml)
+                      }} className="mt-2 text-left text-xs font-semibold text-red-300 hover:text-red-200">
+                        Use Brandnest design
+                      </button>
                     </div>
                     <div>
                       <FormLabel htmlFor="mail-sender">Verified sender</FormLabel>
@@ -1622,7 +1632,7 @@ export default function CorporateMailDashboard() {
                       placeholder="<p>Hello,</p>&#10;<p>Your message goes here.</p>"
                       className="w-full resize-y rounded-lg border border-white/10 bg-[#111214] px-3.5 py-3 font-mono text-[12px] leading-6 text-white/85 outline-none placeholder:text-white/25 focus:border-red-400/60 focus:ring-2 focus:ring-red-500/15"
                     />
-                    <p className="mt-1.5 text-xs text-white/35">Preview HTML is server-sanitized and isolated in a sandbox. If sanitization is unavailable, the panel falls back to safe text.</p>
+                    <p className="mt-1.5 text-xs text-white/35">Preview HTML is server-sanitized and isolated in a sandbox; images are hidden for privacy. If sanitization is unavailable, the panel falls back to safe text.</p>
                   </div>
                   <div>
                     <FormLabel htmlFor="mail-text">Plain-text alternative <span className="normal-case tracking-normal text-white/35">(optional)</span></FormLabel>
