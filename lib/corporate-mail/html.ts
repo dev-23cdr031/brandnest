@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html'
+import { brandnestLogoUrl } from './brandnest-template'
 
 const emailTags = [
   'address', 'article', 'b', 'blockquote', 'br', 'caption', 'center', 'cite', 'code', 'dd', 'div',
@@ -61,13 +62,24 @@ export function sanitizeEmailHtml(input: string) {
   return sanitizeHtml(input, commonOptions)
 }
 
-export function sanitizePreviewHtml(input: string) {
+export function sanitizePreviewHtml(input: string, logoDataUri?: string) {
+  const safeLogo = logoDataUri && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(logoDataUri) ? logoDataUri : undefined
   return sanitizeHtml(input, {
     ...commonOptions,
     allowedTags: [...emailTags, 'img'],
-    allowedAttributes: { ...commonOptions.allowedAttributes, img: ['alt', 'width', 'height'] },
+    allowedAttributes: { ...commonOptions.allowedAttributes, img: ['src', 'alt', 'width', 'height', 'style'] },
+    allowedSchemesByTag: { a: ['https', 'mailto'], img: ['data'] },
     transformTags: {
-      img: (_tagName, attrs) => ({ tagName: 'img', attribs: { alt: attrs.alt || 'Image preview unavailable', width: attrs.width || '' } }),
+      img: (_tagName, attrs) => ({
+        tagName: 'img',
+        attribs: {
+          ...(attrs.src === brandnestLogoUrl && safeLogo ? { src: safeLogo } : {}),
+          alt: attrs.alt || 'Image preview unavailable',
+          ...(attrs.width ? { width: attrs.width } : {}),
+          ...(attrs.height ? { height: attrs.height } : {}),
+          ...(attrs.style ? { style: attrs.style } : {}),
+        },
+      }),
       a: (_tagName, attrs) => ({
         tagName: 'a',
         attribs: { title: attrs.title || '', rel: 'noreferrer noopener', target: '_blank' },

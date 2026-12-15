@@ -34,7 +34,7 @@ import {
   X,
 } from 'lucide-react'
 import { isAdminEmail } from '@/lib/roles'
-import { brandnestCorporateHtml, brandnestCorporateText } from '@/lib/corporate-mail/brandnest-template'
+import { brandnestCorporateHtml, brandnestCorporateText, brandnestHtmlForBody, brandnestTextForBody } from '@/lib/corporate-mail/brandnest-template'
 import { supabase } from '@/lib/supabase'
 import { isValidScheduleTime, minimumScheduleLocal } from './schedule-time'
 import { deliveryModeError, type DeliveryMode } from './delivery-mode'
@@ -1513,11 +1513,13 @@ export default function CorporateMailDashboard() {
                         setTemplateId(value)
                         const template = composeTemplates.find((item) => item.id === value)
                         if (template) {
+                          const templateHtml = String(template.html || '')
+                          const brandedHtml = brandnestHtmlForBody(templateHtml)
                           setSubject(String(template.subject || ''))
-                          setHtml(String(template.html || ''))
-                          setPlainText(String(template.text_body || ''))
+                          setHtml(brandedHtml)
+                          setPlainText(brandnestTextForBody(String(template.text_body || textFromHtml(templateHtml))))
                           setSensitive(template.sensitive !== false)
-                          requestCompositionPreview(String(template.html || ''))
+                          requestCompositionPreview(brandedHtml)
                         } else {
                           setSensitive(false)
                         }
@@ -1632,7 +1634,7 @@ export default function CorporateMailDashboard() {
                       placeholder="<p>Hello,</p>&#10;<p>Your message goes here.</p>"
                       className="w-full resize-y rounded-lg border border-white/10 bg-[#111214] px-3.5 py-3 font-mono text-[12px] leading-6 text-white/85 outline-none placeholder:text-white/25 focus:border-red-400/60 focus:ring-2 focus:ring-red-500/15"
                     />
-                    <p className="mt-1.5 text-xs text-white/35">Preview HTML is server-sanitized and isolated in a sandbox; images are hidden for privacy. If sanitization is unavailable, the panel falls back to safe text.</p>
+                    <p className="mt-1.5 text-xs text-white/35">The safe preview shows the Brandnest logo; other remote images are hidden for privacy. If sanitization is unavailable, the panel falls back to safe text.</p>
                   </div>
                   <div>
                     <FormLabel htmlFor="mail-text">Plain-text alternative <span className="normal-case tracking-normal text-white/35">(optional)</span></FormLabel>
