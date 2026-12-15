@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { LayoutDashboard, LogIn, RefreshCw } from 'lucide-react'
+import { LayoutDashboard, LogIn, RefreshCw, Video } from 'lucide-react'
 
 type DashboardHeaderProps = {
   brandLabel: string
@@ -46,6 +46,14 @@ export function DashboardHeader({
         {/* Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {extraActions}
+          <Link
+            href="/dashboard/meet"
+            aria-label="Meetings"
+            className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-2.5 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 sm:px-4"
+          >
+            <Video className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Meet</span>
+          </Link>
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-2 py-1 sm:px-4 sm:py-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-500 to-red-700 text-xs font-black text-white sm:h-8 sm:w-8 sm:text-sm">
               {userName.charAt(0).toUpperCase()}
