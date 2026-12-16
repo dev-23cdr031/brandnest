@@ -35,6 +35,9 @@ import { DEVELOPER_EMAILS } from './developers'
 // Video Editor emails
 export const VIDEO_EDITOR_EMAILS = [
   'priyadharshinisumathi2006@gmail.com',
+  'hariharank.25mech@kongu.edu',
+  'supriyashri21@gmail.com',
+  'brandnestdeveloper@gmail.com',
 ] as const
 
 // Instagram Influencer emails
