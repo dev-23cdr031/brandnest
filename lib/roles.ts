@@ -37,7 +37,12 @@ export const VIDEO_EDITOR_EMAILS = [
   'priyadharshinisumathi2006@gmail.com',
 ] as const
 
-export type Role = 'admin' | 'hr' | 'crm' | 'tester' | 'developer' | 'video-editor' | 'customer'
+// Instagram Influencer emails
+export const INFLUENCER_EMAILS = [
+  'varshaakb.25eie@kongu.edu',
+] as const
+
+export type Role = 'admin' | 'hr' | 'crm' | 'tester' | 'developer' | 'video-editor' | 'influencer' | 'customer'
 
 export function isHREmail(email: string | null | undefined): boolean {
   if (!email) return false
@@ -69,9 +74,15 @@ export function isVideoEditorEmail(email: string | null | undefined): boolean {
   return (VIDEO_EDITOR_EMAILS as readonly string[]).includes(normalized) || isAdminEmail(normalized)
 }
 
+export function isInfluencerEmail(email: string | null | undefined): boolean {
+  if (!email) return false
+  const normalized = email.trim().toLowerCase()
+  return (INFLUENCER_EMAILS as readonly string[]).includes(normalized) || isAdminEmail(normalized)
+}
+
 /**
  * Determine the role of a user based on their email.
- * Priority: admin > hr > crm > tester > developer > video-editor > customer
+ * Priority: admin > hr > crm > tester > developer > video-editor > influencer > customer
  */
 export function getRole(email: string | null | undefined): Role {
   if (isAdminEmail(email)) return 'admin'
@@ -80,6 +91,7 @@ export function getRole(email: string | null | undefined): Role {
   if (isTesterEmail(email)) return 'tester'
   if (isDeveloperEmail(email)) return 'developer'
   if (isVideoEditorEmail(email)) return 'video-editor'
+  if (isInfluencerEmail(email)) return 'influencer'
   return 'customer'
 }
 
@@ -102,6 +114,8 @@ export function getDashboardPath(email: string | null | undefined): string {
       return '/developer'
     case 'video-editor':
       return '/video-editor'
+    case 'influencer':
+      return '/instagram-influencer'
     default:
       return '/my-orders'
   }

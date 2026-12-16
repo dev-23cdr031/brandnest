@@ -1,4 +1,6 @@
-'use client'import { useEffect, useState } from 'react'
+'use client'
+
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Banknote, Briefcase, CalendarDays, CheckCircle2, ClipboardList, LayoutDashboard, Loader2, MessageCircle, Play, Plus, Trash2, UserRound, UsersRound, Video, Wallet } from 'lucide-react'
@@ -79,6 +81,151 @@ export default function VideoEditorPage() {
     })()
     return () => { cancelled = true }
   }, [authorized])
+
+  async function handleAddProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    const { data, error: insertError } = await supabase.from('video_editor_projects').insert({
+      ...projectForm,
+      editor_email: userEmail,
+      deadline: projectForm.deadline || null,
+    }).select('*').single()
+    if (insertError) {
+      setError(`Could not add project: ${insertError.message}`)
+    } else {
+      setProjects((current) => [data as VideoEditorProject, ...current])
+      setProjectForm({ project_title: '', client_name: '', project_type: 'YouTube', status: 'Assigned', deadline: '', video_duration: '', format: '', amount: '', notes: '' })
+      setMessage('Video project added.')
+    }
+    setSaving(false)
+  }
+
+  async function handleProjectStatusChange(project: VideoEditorProject, status: VideoEditorProject['status']) {
+    setError('')
+    setMessage('')
+    const { error: updateError } = await supabase.from('video_editor_projects').update({ status }).eq('id', project.id).eq('editor_email', userEmail)
+    if (updateError) {
+      setError(`Could not update project status: ${updateError.message}`)
+      return
+    }
+    setProjects((current) => current.map((item) => item.id === project.id ? { ...item, status } : item))
+    setMessage('Project status updated.')
+  }
+
+  async function handleDeleteProject(project: VideoEditorProject) {
+    if (!window.confirm(`Delete the project “${project.project_title}”?`)) return
+    setError('')
+    setMessage('')
+    const { error: deleteError } = await supabase.from('video_editor_projects').delete().eq('id', project.id).eq('editor_email', userEmail)
+    if (deleteError) {
+      setError(`Could not delete project: ${deleteError.message}`)
+      return
+    }
+    setProjects((current) => current.filter((item) => item.id !== project.id))
+    setMessage('Project deleted.')
+  }
+
+  async function handleAddClient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    const { data, error: insertError } = await supabase.from('video_editor_clients').insert({
+      ...clientForm,
+      assigned_to_email: userEmail,
+      client_email: clientForm.client_email || null,
+      company: clientForm.company || null,
+      project_type: clientForm.project_type || null,
+    }).select('*').single()
+    if (insertError) {
+      setError(`Could not add client: ${insertError.message}`)
+    } else {
+      setClients((current) => [data as VideoEditorClient, ...current])
+      setClientForm({ client_name: '', client_email: '', company: '', project_type: '', status: 'Assigned', notes: '' })
+      setMessage('Client added.')
+    }
+    setSaving(false)
+  }
+
+  async function handleClientStatusChange(client: VideoEditorClient, status: VideoEditorClient['status']) {
+    setError('')
+    setMessage('')
+    const { error: updateError } = await supabase.from('video_editor_clients').update({ status }).eq('id', client.id).eq('assigned_to_email', userEmail)
+    if (updateError) {
+      setError(`Could not update client status: ${updateError.message}`)
+      return
+    }
+    setClients((current) => current.map((item) => item.id === client.id ? { ...item, status } : item))
+    setMessage('Client status updated.')
+  }
+
+  async function handleDeleteClient(client: VideoEditorClient) {
+    if (!window.confirm(`Delete the client “${client.client_name}”?`)) return
+    setError('')
+    setMessage('')
+    const { error: deleteError } = await supabase.from('video_editor_clients').delete().eq('id', client.id).eq('assigned_to_email', userEmail)
+    if (deleteError) {
+      setError(`Could not delete client: ${deleteError.message}`)
+      return
+    }
+    setClients((current) => current.filter((item) => item.id !== client.id))
+    setMessage('Client deleted.')
+  }
+
+  async function handleAddEarning(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    const { data, error: insertError } = await supabase.from('video_editor_earnings').insert({
+      ...earningForm,
+      editor_email: userEmail,
+      paid_at: earningForm.paid ? earningForm.paid_at || new Date().toISOString() : null,
+      source: earningForm.source || null,
+      description: earningForm.description || null,
+    }).select('*').single()
+    if (insertError) {
+      setError(`Could not add earning: ${insertError.message}`)
+    } else {
+      setEarnings((current) => [data as VideoEditorEarning, ...current])
+      setEarningForm({ project_title: '', amount_earned: '', source: '', paid: false, paid_at: '', description: '' })
+      setMessage('Earning added.')
+    }
+    setSaving(false)
+  }
+
+  async function handleEarningPaidChange(earning: VideoEditorEarning, paid: boolean) {
+    setError('')
+    setMessage('')
+    const paidAt = paid ? earning.paid_at || new Date().toISOString() : null
+    const { error: updateError } = await supabase.from('video_editor_earnings')
+      .update({ paid, paid_at: paidAt }).eq('id', earning.id).eq('editor_email', userEmail)
+    if (updateError) {
+      setError(`Could not update payment status: ${updateError.message}`)
+      return
+    }
+    setEarnings((current) => current.map((item) => item.id === earning.id ? { ...item, paid, paid_at: paidAt } : item))
+    setMessage(paid ? 'Earning marked as paid.' : 'Earning marked as pending.')
+  }
+
+  async function handleDeleteEarning(earning: VideoEditorEarning) {
+    if (!window.confirm(`Delete the earning for “${earning.project_title}”?`)) return
+    setError('')
+    setMessage('')
+    const { error: deleteError } = await supabase.from('video_editor_earnings').delete().eq('id', earning.id).eq('editor_email', userEmail)
+    if (deleteError) {
+      setError(`Could not delete earning: ${deleteError.message}`)
+      return
+    }
+    setEarnings((current) => current.filter((item) => item.id !== earning.id))
+    setMessage('Earning deleted.')
+  }
+
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0a0a0a] text-white">
@@ -91,6 +238,32 @@ export default function VideoEditorPage() {
   }
 
   if (!authorized) return null
+
+  const totalEarned = earnings.reduce((sum, earning) => sum + parseAmount(earning.amount_earned), 0)
+  const paidEarnings = earnings.filter((earning) => earning.paid).length
+  const totalProjects = projects.length
+  const inProgressProjects = projects.filter((project) => project.status === 'In Progress').length
+  const completedProjects = projects.filter((project) => project.status === 'Completed').length
+  const pendingEarnings = earnings
+    .filter((earning) => !earning.paid)
+    .reduce((sum, earning) => sum + parseAmount(earning.amount_earned), 0)
+
+  const statCards = [
+    { label: 'Projects', value: totalProjects, icon: Video, accent: 'text-blue-400 bg-blue-500/10' },
+    { label: 'In Progress', value: inProgressProjects, icon: Briefcase, accent: 'text-amber-400 bg-amber-500/10' },
+    { label: 'Completed', value: completedProjects, icon: CheckCircle2, accent: 'text-emerald-400 bg-emerald-500/10' },
+    { label: 'Clients', value: clients.length, icon: UsersRound, accent: 'text-purple-400 bg-purple-500/10' },
+    { label: 'Total Earnings', value: `₹${totalEarned.toLocaleString('en-IN')}`, icon: Banknote, accent: 'text-red-400 bg-red-500/10' },
+    { label: 'Pending Earnings', value: `₹${pendingEarnings.toLocaleString('en-IN')}`, icon: Wallet, accent: 'text-orange-400 bg-orange-500/10' },
+  ]
+
+  const tabs = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'projects', label: 'Projects', icon: Video },
+    { id: 'clients', label: 'Clients', icon: UsersRound },
+    { id: 'earnings', label: 'Earnings', icon: Wallet },
+    { id: 'messages', label: 'Messages', icon: MessageCircle },
+  ] as const
 
   return (
     <DashboardShell>
@@ -349,7 +522,7 @@ export default function VideoEditorPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <select value={project.status} onChange={(e) => handleProjectStatusChange(project, e.target.value)} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
+                        <select value={project.status} onChange={(e) => handleProjectStatusChange(project, e.target.value as VideoEditorProject['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
                           <option value="Assigned">Assigned</option>
                           <option value="In Progress">In Progress</option>
                           <option value="Review">Review</option>
@@ -443,7 +616,7 @@ export default function VideoEditorPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <select value={client.status} onChange={(e) => handleClientStatusChange(client, e.target.value)} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
+                        <select value={client.status} onChange={(e) => handleClientStatusChange(client, e.target.value as VideoEditorClient['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
                           <option value="Assigned">Assigned</option>
                           <option value="In Progress">In Progress</option>
                           <option value="Completed">Completed</option>
