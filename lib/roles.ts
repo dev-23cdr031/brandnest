@@ -43,6 +43,7 @@ export const VIDEO_EDITOR_EMAILS = [
 // Instagram Influencer emails
 export const INFLUENCER_EMAILS = [
   'varshaakb.25eie@kongu.edu',
+  'devdharrshan31@gmail.com',
 ] as const
 
 export type Role = 'admin' | 'hr' | 'crm' | 'tester' | 'developer' | 'video-editor' | 'influencer' | 'customer'
