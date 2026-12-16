@@ -1500,6 +1500,13 @@ export default function AdminPage() {
                 </button>
               ))}
               <Link
+                href="/admin/creator-assignments"
+                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+              >
+                <UsersRound className="h-4 w-4 text-red-400" />
+                Creator Assignments
+              </Link>
+              <Link
                 href="/admin/tickets"
                 className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 hover:bg-white/8 hover:text-white transition border border-white/10"
               >

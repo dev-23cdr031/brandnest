@@ -23,7 +23,8 @@ import {
   Target,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { isInfluencerEmail } from '@/lib/roles'
+import { isAdminEmail, isInfluencerEmail } from '@/lib/roles'
+import MessageCenter from '@/components/messages/MessageCenter'
 import {
   DashboardShell,
   DashboardHeader,
@@ -98,6 +99,7 @@ export default function InfluencerPage() {
   const [authorized, setAuthorized] = useState(false)
   const [userName, setUserName] = useState('')
   const [userEmail, setUserEmail] = useState('')
+  const isAdmin = isAdminEmail(userEmail)
   const [activeTab, setActiveTab] = useState<
     'overview' | 'campaigns' | 'collaborations' | 'earnings' | 'messages'
   >('overview')
@@ -159,6 +161,8 @@ export default function InfluencerPage() {
       supabase.from('instagram_influencer_collaborations').select('*').eq('influencer_email', ue).order('created_at', { ascending: false }),
       supabase.from('instagram_influencer_earnings').select('*').eq('influencer_email', ue).order('created_at', { ascending: false }),
     ])
+    const loadError = cR.error || colR.error || eR.error
+    if (loadError) setError(`Could not load dashboard data: ${loadError.message}`)
     if (!cR.error && cR.data) setCampaigns(cR.data as InfluencerCampaign[])
     if (!colR.error && colR.data) setCollaborations(colR.data as InfluencerCollaboration[])
     if (!eR.error && eR.data) setEarnings(eR.data as InfluencerEarning[])
@@ -177,6 +181,8 @@ export default function InfluencerPage() {
         supabase.from('instagram_influencer_earnings').select('*').eq('influencer_email', ue).order('created_at', { ascending: false }),
       ])
       if (!cancelled) {
+        const loadError = cR.error || colR.error || eR.error
+        if (loadError) setError(`Could not load dashboard data: ${loadError.message}`)
         if (!cR.error && cR.data) setCampaigns(cR.data as InfluencerCampaign[])
         if (!colR.error && colR.data) setCollaborations(colR.data as InfluencerCollaboration[])
         if (!eR.error && eR.data) setEarnings(eR.data as InfluencerEarning[])
@@ -184,7 +190,7 @@ export default function InfluencerPage() {
       }
     })()
     return () => { cancelled = true }
-  }, [authorized])
+  }, [authorized, userEmail])
 
   const handleAddCampaign = async (e: FormEvent) => {
     e.preventDefault(); setSaving(true); setError(''); setMessage('')
@@ -197,8 +203,10 @@ export default function InfluencerPage() {
   }
 
   const handleCampaignStatusChange = async (campaign: InfluencerCampaign, status: InfluencerCampaign['status']) => {
-    const { error } = await supabase.from('instagram_influencer_campaigns').update({ status }).eq('id', campaign.id)
+    setError('')
+    const { error } = await supabase.from('instagram_influencer_campaigns').update({ status }).eq('id', campaign.id).eq('influencer_email', userEmail).select('id').single()
     if (!error) { setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, status } : c)); setMessage(`Campaign status updated to ${status}`) }
+    else { setError(`Failed to update campaign status: ${error.message}`) }
   }
 
   const handleDeleteCampaign = async (campaign: InfluencerCampaign) => {
@@ -297,7 +305,7 @@ export default function InfluencerPage() {
         <WelcomeBanner
           eyebrow="Influencer Workspace"
           title={`Welcome back, ${userName}!`}
-          description="Manage your brand campaigns, track collaborations, and monitor earnings from one place."
+          description="Track your assigned brand campaigns, collaborations, and earnings from one place."
           statValue={`₹${totalEarned.toLocaleString('en-IN')}`}
           statLabel="Total Earned"
         />
@@ -331,7 +339,7 @@ export default function InfluencerPage() {
               {loading ? (
                 <LoadingState label="Loading campaigns..." />
               ) : campaigns.length === 0 ? (
-                <EmptyState icon={ClipboardList} title="No campaigns yet" description="Add your first brand campaign from the Brand Campaigns tab." />
+                <EmptyState icon={ClipboardList} title="No campaigns yet" description="Your assigned campaigns will appear here." />
               ) : (
                 <div className="mt-6 space-y-4">
                   {campaigns.slice(0, 5).map((campaign) => (
@@ -370,7 +378,7 @@ export default function InfluencerPage() {
               {loading ? (
                 <LoadingState label="Loading collaborations..." />
               ) : collaborations.length === 0 ? (
-                <EmptyState icon={UsersRound} title="No collaborations yet" description="Add your first collaboration from the Collaborations tab." />
+                <EmptyState icon={UsersRound} title="No collaborations yet" description="Your assigned collaborations will appear here." />
               ) : (
                 <div className="mt-6 space-y-4">
                   {collaborations.slice(0, 5).map((collab) => (
@@ -429,7 +437,7 @@ export default function InfluencerPage() {
         )}
         {activeTab === 'campaigns' && (
           <section className="mt-6">
-            <form onSubmit={handleAddCampaign} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddCampaign} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-pink-500" />
                 <h2 className="text-xl font-black text-white">Add New Brand Campaign</h2>
@@ -494,7 +502,7 @@ export default function InfluencerPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Campaign'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -507,7 +515,7 @@ export default function InfluencerPage() {
             {loading ? (
               <LoadingState label="Loading campaigns..." />
             ) : campaigns.length === 0 ? (
-              <EmptyState icon={Camera} title="No brand campaigns yet" description="Add your first brand campaign using the form above." />
+              <EmptyState icon={Camera} title="No brand campaigns yet" description="An admin can assign a campaign to you." />
             ) : (
               <div className="mt-6 space-y-4">
                 {campaigns.map((campaign) => (
@@ -544,9 +552,9 @@ export default function InfluencerPage() {
                           <option value="Completed">Completed</option>
                           <option value="On Hold">On Hold</option>
                         </select>
-                        <button type="button" onClick={() => handleDeleteCampaign(campaign)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete campaign ${campaign.campaign_name}`}>
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteCampaign(campaign)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete campaign ${campaign.campaign_name}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -557,7 +565,7 @@ export default function InfluencerPage() {
         )}
         {activeTab === 'collaborations' && (
           <section className="mt-6">
-            <form onSubmit={handleAddCollaboration} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddCollaboration} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-blue-500" />
                 <h2 className="text-xl font-black text-white">Add New Collaboration</h2>
@@ -598,7 +606,7 @@ export default function InfluencerPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Collaboration'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -611,7 +619,7 @@ export default function InfluencerPage() {
             {loading ? (
               <LoadingState label="Loading collaborations..." />
             ) : collaborations.length === 0 ? (
-              <EmptyState icon={UsersRound} title="No collaborations yet" description="Add your first collaboration using the form above." />
+              <EmptyState icon={UsersRound} title="No collaborations yet" description="An admin can assign a collaboration to you." />
             ) : (
               <div className="mt-6 space-y-4">
                 {collaborations.map((collab) => (
@@ -631,16 +639,16 @@ export default function InfluencerPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <select value={collab.status} onChange={(e) => handleCollaborationStatusChange(collab, e.target.value as InfluencerCollaboration['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-blue-400">
+                        {isAdmin && (<select value={collab.status} onChange={(e) => handleCollaborationStatusChange(collab, e.target.value as InfluencerCollaboration['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-blue-400">
                           <option value="Proposed">Proposed</option>
                           <option value="Accepted">Accepted</option>
                           <option value="In Progress">In Progress</option>
                           <option value="Completed">Completed</option>
                           <option value="Cancelled">Cancelled</option>
-                        </select>
-                        <button type="button" onClick={() => handleDeleteCollaboration(collab)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete collaboration ${collab.collaborator_name}`}>
+                        </select>)}
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteCollaboration(collab)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete collaboration ${collab.collaborator_name}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -651,7 +659,7 @@ export default function InfluencerPage() {
         )}
         {activeTab === 'earnings' && (
           <section className="mt-6">
-            <form onSubmit={handleAddEarning} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddEarning} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-pink-500" />
                 <h2 className="text-xl font-black text-white">Add Earning</h2>
@@ -692,7 +700,7 @@ export default function InfluencerPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Earning'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -705,7 +713,7 @@ export default function InfluencerPage() {
             {loading ? (
               <LoadingState label="Loading earnings..." />
             ) : earnings.length === 0 ? (
-              <EmptyState icon={Banknote} title="No earnings yet" description="Add your first earning using the form above." />
+              <EmptyState icon={Banknote} title="No earnings yet" description="Earnings added by an admin will appear here." />
             ) : (
               <div className="mt-6 space-y-4">
                 {earnings.map((earning) => (
@@ -731,12 +739,12 @@ export default function InfluencerPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <button type="button" onClick={() => handleEarningPaidChange(earning, !earning.paid)} className={`flex h-9 w-9 items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold transition ${earning.paid ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-amber-400/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'}`}>
+                        {isAdmin && (<button type="button" onClick={() => handleEarningPaidChange(earning, !earning.paid)} className={`flex h-9 w-9 items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold transition ${earning.paid ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-amber-400/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'}`}>
                           {earning.paid ? <CheckCircle2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                        </button>
-                        <button type="button" onClick={() => handleDeleteEarning(earning)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete earning ${earning.campaign_name}`}>
+                        </button>)}
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteEarning(earning)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete earning ${earning.campaign_name}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -747,20 +755,7 @@ export default function InfluencerPage() {
         )}
 
         {activeTab === 'messages' && (
-          <section className="mt-6">
-            <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
-              <div className="flex items-center gap-3">
-                <MessageCircle className="h-5 w-5 text-pink-500" />
-                <h2 className="text-xl font-black text-white">Messages</h2>
-              </div>
-              <p className="mt-4 text-sm text-white/60">
-                Send and receive messages with brands and collaborators about your influencer campaigns.
-              </p>
-              <div className="mt-8 rounded-xl border border-white/10 bg-black/25 p-6 text-center text-white/50">
-                <p>Message center coming soon - connect with brands about your campaigns.</p>
-              </div>
-            </div>
-          </section>
+          <section className="mt-6"><MessageCenter /></section>
         )}
 
       </div>

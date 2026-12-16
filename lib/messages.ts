@@ -4,7 +4,7 @@
 // message anyone else from any dashboard.
 // =============================================
 
-import { ADMIN_EMAILS, HR_EMAILS, CRM_EMAILS, TESTER_EMAILS, getRole } from './roles'
+import { ADMIN_EMAILS, HR_EMAILS, CRM_EMAILS, TESTER_EMAILS, VIDEO_EDITOR_EMAILS, INFLUENCER_EMAILS, getRole } from './roles'
 import { DEVELOPER_EMAILS } from './developers'
 
 export type UserPhoto = {
@@ -135,6 +135,10 @@ export function getRoleLabel(email: string | null | undefined): string {
       return 'Project Tester'
     case 'developer':
       return 'Developer'
+    case 'video-editor':
+      return 'Video Editor'
+    case 'influencer':
+      return 'Instagram Influencer'
     default:
       return 'Customer'
   }
@@ -161,5 +165,7 @@ export function getAllUsers(): AppUser[] {
   add(CRM_EMAILS)
   add(TESTER_EMAILS)
   add(DEVELOPER_EMAILS)
+  add(VIDEO_EDITOR_EMAILS)
+  add(INFLUENCER_EMAILS)
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

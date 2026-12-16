@@ -5,8 +5,9 @@ import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Banknote, Briefcase, CalendarDays, CheckCircle2, ClipboardList, LayoutDashboard, Loader2, MessageCircle, Play, Plus, Trash2, UserRound, UsersRound, Video, Wallet } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { isVideoEditorEmail } from '@/lib/roles'
+import { isAdminEmail, isVideoEditorEmail } from '@/lib/roles'
 import { DashboardShell, DashboardHeader, WelcomeBanner, StatCard, Tabs, StatusBadge, EmptyState, LoadingState } from '@/components/dashboard'
+import MessageCenter from '@/components/messages/MessageCenter'
 
 type VideoEditorProject = { id: string; editor_email: string; project_title: string; client_name: string; project_type: string; status: 'Assigned' | 'In Progress' | 'Review' | 'Completed' | 'On Hold'; deadline: string | null; video_duration: string | null; format: string | null; amount: string | null; notes: string; created_at: string }
 type VideoEditorClient = { id: string; client_name: string; client_email: string | null; company: string | null; project_type: string | null; assigned_to_email: string; status: 'Assigned' | 'In Progress' | 'Completed' | 'On Hold'; notes: string; created_at: string }
@@ -23,6 +24,7 @@ export default function VideoEditorPage() {
   const [authorized, setAuthorized] = useState(false)
   const [userName, setUserName] = useState('')
   const [userEmail, setUserEmail] = useState('')
+  const isAdmin = isAdminEmail(userEmail)
   const [activeTab, setActiveTab] = useState<'overview' | 'projects' | 'clients' | 'earnings' | 'messages'>('overview')
   const [projects, setProjects] = useState<VideoEditorProject[]>([])
   const [clients, setClients] = useState<VideoEditorClient[]>([])
@@ -55,6 +57,8 @@ export default function VideoEditorPage() {
       supabase.from('video_editor_clients').select('*').eq('assigned_to_email', ue).order('created_at', { ascending: false }),
       supabase.from('video_editor_earnings').select('*').eq('editor_email', ue).order('created_at', { ascending: false }),
     ])
+    const loadError = pR.error || cR.error || eR.error
+    if (loadError) setError(`Could not load dashboard data: ${loadError.message}`)
     if (!pR.error && pR.data) setProjects(pR.data as VideoEditorProject[])
     if (!cR.error && cR.data) setClients(cR.data as VideoEditorClient[])
     if (!eR.error && eR.data) setEarnings(eR.data as VideoEditorEarning[])
@@ -73,6 +77,8 @@ export default function VideoEditorPage() {
         supabase.from('video_editor_earnings').select('*').eq('editor_email', ue).order('created_at', { ascending: false }),
       ])
       if (!cancelled) {
+        const loadError = pR.error || cR.error || eR.error
+        if (loadError) setError(`Could not load dashboard data: ${loadError.message}`)
         if (!pR.error && pR.data) setProjects(pR.data as VideoEditorProject[])
         if (!cR.error && cR.data) setClients(cR.data as VideoEditorClient[])
         if (!eR.error && eR.data) setEarnings(eR.data as VideoEditorEarning[])
@@ -80,7 +86,7 @@ export default function VideoEditorPage() {
       }
     })()
     return () => { cancelled = true }
-  }, [authorized])
+  }, [authorized, userEmail])
 
   async function handleAddProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -106,7 +112,7 @@ export default function VideoEditorPage() {
   async function handleProjectStatusChange(project: VideoEditorProject, status: VideoEditorProject['status']) {
     setError('')
     setMessage('')
-    const { error: updateError } = await supabase.from('video_editor_projects').update({ status }).eq('id', project.id).eq('editor_email', userEmail)
+    const { error: updateError } = await supabase.from('video_editor_projects').update({ status }).eq('id', project.id).eq('editor_email', userEmail).select('id').single()
     if (updateError) {
       setError(`Could not update project status: ${updateError.message}`)
       return
@@ -311,7 +317,7 @@ export default function VideoEditorPage() {
               {loading ? (
                 <LoadingState label="Loading projects..." />
               ) : projects.length === 0 ? (
-                <EmptyState icon={ClipboardList} title="No projects yet" description="Add your first video editing project from the Video Projects tab." />
+                <EmptyState icon={ClipboardList} title="No projects yet" description="Your assigned projects will appear here." />
               ) : (
                 <div className="mt-6 space-y-4">
                   {projects.slice(0, 5).map((project) => (
@@ -350,7 +356,7 @@ export default function VideoEditorPage() {
               {loading ? (
                 <LoadingState label="Loading clients..." />
               ) : clients.length === 0 ? (
-                <EmptyState icon={UsersRound} title="No clients yet" description="Add your first client from the Clients tab." />
+                <EmptyState icon={UsersRound} title="No clients yet" description="Your assigned clients will appear here." />
               ) : (
                 <div className="mt-6 space-y-4">
                   {clients.slice(0, 5).map((client) => (
@@ -417,7 +423,7 @@ export default function VideoEditorPage() {
         )}
         {activeTab === 'projects' && (
           <section className="mt-6">
-            <form onSubmit={handleAddProject} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddProject} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-red-400" />
                 <h2 className="text-xl font-black text-white">Add New Video Project</h2>
@@ -479,7 +485,7 @@ export default function VideoEditorPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Project'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -492,7 +498,7 @@ export default function VideoEditorPage() {
             {loading ? (
               <LoadingState label="Loading projects..." />
             ) : projects.length === 0 ? (
-              <EmptyState icon={Video} title="No video projects yet" description="Add your first video editing project using the form above." />
+              <EmptyState icon={Video} title="No video projects yet" description="An admin can assign a project to you." />
             ) : (
               <div className="mt-6 space-y-4">
                 {projects.map((project) => (
@@ -529,9 +535,9 @@ export default function VideoEditorPage() {
                           <option value="Completed">Completed</option>
                           <option value="On Hold">On Hold</option>
                         </select>
-                        <button type="button" onClick={() => handleDeleteProject(project)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete project ${project.project_title}`}>
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteProject(project)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete project ${project.project_title}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -542,7 +548,7 @@ export default function VideoEditorPage() {
         )}
         {activeTab === 'clients' && (
           <section className="mt-6">
-            <form onSubmit={handleAddClient} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddClient} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-red-400" />
                 <h2 className="text-xl font-black text-white">Add New Client</h2>
@@ -582,7 +588,7 @@ export default function VideoEditorPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Client'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -595,7 +601,7 @@ export default function VideoEditorPage() {
             {loading ? (
               <LoadingState label="Loading clients..." />
             ) : clients.length === 0 ? (
-              <EmptyState icon={UsersRound} title="No clients yet" description="Add your first client using the form above." />
+              <EmptyState icon={UsersRound} title="No clients yet" description="An admin can assign a client to you." />
             ) : (
               <div className="mt-6 space-y-4">
                 {clients.map((client) => (
@@ -616,15 +622,15 @@ export default function VideoEditorPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <select value={client.status} onChange={(e) => handleClientStatusChange(client, e.target.value as VideoEditorClient['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
+                        {isAdmin && (<select value={client.status} onChange={(e) => handleClientStatusChange(client, e.target.value as VideoEditorClient['status'])} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-red-400">
                           <option value="Assigned">Assigned</option>
                           <option value="In Progress">In Progress</option>
                           <option value="Completed">Completed</option>
                           <option value="On Hold">On Hold</option>
-                        </select>
-                        <button type="button" onClick={() => handleDeleteClient(client)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete client ${client.client_name}`}>
+                        </select>)}
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteClient(client)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete client ${client.client_name}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -635,7 +641,7 @@ export default function VideoEditorPage() {
         )}
         {activeTab === 'earnings' && (
           <section className="mt-6">
-            <form onSubmit={handleAddEarning} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
+            {isAdmin && (<form onSubmit={handleAddEarning} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 mb-10">
               <div className="flex items-center gap-3 mb-4">
                 <Plus className="h-5 w-5 text-red-400" />
                 <h2 className="text-xl font-black text-white">Add Earning</h2>
@@ -672,7 +678,7 @@ export default function VideoEditorPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {saving ? 'Adding...' : 'Add Earning'}
               </button>
-            </form>
+            </form>)}
 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -685,7 +691,7 @@ export default function VideoEditorPage() {
             {loading ? (
               <LoadingState label="Loading earnings..." />
             ) : earnings.length === 0 ? (
-              <EmptyState icon={Banknote} title="No earnings yet" description="Add your first earning using the form above." />
+              <EmptyState icon={Banknote} title="No earnings yet" description="Earnings added by an admin will appear here." />
             ) : (
               <div className="mt-6 space-y-4">
                 {earnings.map((earning) => (
@@ -710,12 +716,12 @@ export default function VideoEditorPage() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <button type="button" onClick={() => handleEarningPaidChange(earning, !earning.paid)} className={`flex h-9 w-9 items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold transition ${earning.paid ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-amber-400/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'}`}>
+                        {isAdmin && (<button type="button" onClick={() => handleEarningPaidChange(earning, !earning.paid)} className={`flex h-9 w-9 items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold transition ${earning.paid ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-amber-400/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'}`}>
                           {earning.paid ? <CheckCircle2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                        </button>
-                        <button type="button" onClick={() => handleDeleteEarning(earning)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete earning ${earning.project_title}`}>
+                        </button>)}
+                        {isAdmin && (<button type="button" onClick={() => handleDeleteEarning(earning)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/10 text-red-300 transition hover:bg-red-500/20" aria-label={`Delete earning ${earning.project_title}`}>
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </button>)}
                       </div>
                     </div>
                   </article>
@@ -726,20 +732,7 @@ export default function VideoEditorPage() {
         )}
 
         {activeTab === 'messages' && (
-          <section className="mt-6">
-            <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
-              <div className="flex items-center gap-3">
-                <MessageCircle className="h-5 w-5 text-red-400" />
-                <h2 className="text-xl font-black text-white">Messages</h2>
-              </div>
-              <p className="mt-4 text-sm text-white/60">
-                Send and receive messages with clients and the Brandnest team.
-              </p>
-              <div className="mt-8 rounded-xl border border-white/10 bg-black/25 p-6 text-center text-white/50">
-                <p>Message center coming soon - connect with clients about your video projects.</p>
-              </div>
-            </div>
-          </section>
+          <section className="mt-6"><MessageCenter /></section>
         )}
 
       </div>

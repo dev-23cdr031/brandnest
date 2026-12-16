@@ -124,6 +124,7 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
+  const [messageError, setMessageError] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
   const selectedEmailRef = useRef<string | null>(null)
 
@@ -143,11 +144,12 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
   useEffect(() => {
     let active = true
     const load = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
       if (!user?.email) {
-        if (active) setLoading(false)
+        if (active) {
+          setMessageError(authError?.message || 'Sign in to use messages.')
+          setLoading(false)
+        }
         return
       }
       const email = user.email.trim().toLowerCase()
@@ -157,14 +159,19 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
         name: (user.user_metadata?.full_name as string) || email.split('@')[0] || 'You',
       })
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('messages')
         .select('*')
         .or(`sender_email.eq.${email},recipient_email.eq.${email}`)
         .order('created_at', { ascending: true })
 
       if (active) {
-        if (data) setMessages(data as Message[])
+        if (error) setMessageError(`Could not load messages: ${error.message}`)
+        if (data) setMessages((current) => {
+          const merged = new Map((data as Message[]).map((message) => [message.id, message]))
+          for (const message of current) merged.set(message.id, message)
+          return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
+        })
         setLoading(false)
       }
     }
@@ -178,7 +185,11 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
   const markRead = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return
     const now = new Date().toISOString()
-    await supabase.from('messages').update({ read_at: now }).in('id', ids)
+    const { error } = await supabase.from('messages').update({ read_at: now }).in('id', ids)
+    if (error) {
+      setMessageError(`Could not mark messages as read: ${error.message}`)
+      return
+    }
     setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read_at: now } : m)))
   }, [])
 
@@ -241,7 +252,11 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
           )
         },
       )
-      .subscribe()
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setMessageError('Live messaging disconnected. Refresh the page to reconnect.')
+        }
+      })
 
     return () => {
       supabase.removeChannel(channel)
@@ -397,6 +412,8 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
           </span>
         )}
       </div>
+
+      {messageError && <p role="alert" className="border-b border-red-400/30 bg-red-500/10 px-5 py-3 text-sm text-red-200">{messageError}</p>}
 
       <div className="grid min-w-0 lg:min-h-[560px] lg:grid-cols-[340px_1fr]">
         {/* ============ LEFT: CONVERSATION LIST ============ */}
