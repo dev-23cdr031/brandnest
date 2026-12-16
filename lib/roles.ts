@@ -32,7 +32,12 @@ export const TESTER_EMAILS = [
 // Developer emails (re-exported from developers.ts to avoid circular deps)
 import { DEVELOPER_EMAILS } from './developers'
 
-export type Role = 'admin' | 'hr' | 'crm' | 'tester' | 'developer' | 'customer'
+// Video Editor emails
+export const VIDEO_EDITOR_EMAILS = [
+  'priyadharshinisumathi2006@gmail.com',
+] as const
+
+export type Role = 'admin' | 'hr' | 'crm' | 'tester' | 'developer' | 'video-editor' | 'customer'
 
 export function isHREmail(email: string | null | undefined): boolean {
   if (!email) return false
@@ -58,9 +63,15 @@ export function isDeveloperEmail(email: string | null | undefined): boolean {
   return (DEVELOPER_EMAILS as readonly string[]).includes(normalized) || isAdminEmail(normalized)
 }
 
+export function isVideoEditorEmail(email: string | null | undefined): boolean {
+  if (!email) return false
+  const normalized = email.trim().toLowerCase()
+  return (VIDEO_EDITOR_EMAILS as readonly string[]).includes(normalized) || isAdminEmail(normalized)
+}
+
 /**
  * Determine the role of a user based on their email.
- * Priority: admin > hr > crm > tester > developer > customer
+ * Priority: admin > hr > crm > tester > developer > video-editor > customer
  */
 export function getRole(email: string | null | undefined): Role {
   if (isAdminEmail(email)) return 'admin'
@@ -68,6 +79,7 @@ export function getRole(email: string | null | undefined): Role {
   if (isCRMEmail(email)) return 'crm'
   if (isTesterEmail(email)) return 'tester'
   if (isDeveloperEmail(email)) return 'developer'
+  if (isVideoEditorEmail(email)) return 'video-editor'
   return 'customer'
 }
 
@@ -88,6 +100,8 @@ export function getDashboardPath(email: string | null | undefined): string {
       return '/tester'
     case 'developer':
       return '/developer'
+    case 'video-editor':
+      return '/video-editor'
     default:
       return '/my-orders'
   }

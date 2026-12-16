@@ -131,12 +131,16 @@ test('separate provisioning authenticates the header and fails closed for invali
       assert.equal((await route.POST(request(malformed))).status, 400)
     }
     assert.equal((await route.POST(request(body, undefined, 'text/plain'))).status, 400)
-    assert.equal((await route.POST(request(JSON.stringify({ fqn: `other/${id}` })))).status, 404)
+    const wrongApp = await route.POST(request(JSON.stringify({ fqn: `other/${id}` })))
+    assert.equal(wrongApp.status, 404)
+    assert.equal((await wrongApp.json()).lobbyEnabled, undefined)
     assert.equal((await route.POST(request(JSON.stringify({ fqn: `app/${id}/extra` })))).status, 404)
 
     for (const unavailable of ['unknown', 'cancelled']) {
       state = unavailable
-      assert.equal((await route.POST(request(body))).status, 404)
+      const rejected = await route.POST(request(body))
+      assert.equal(rejected.status, 404)
+      assert.equal((await rejected.json()).lobbyEnabled, undefined)
     }
     state = 'database-error'
     const failed = await route.POST(request(body))
