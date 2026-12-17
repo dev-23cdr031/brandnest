@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, CalendarDays, Clock3, Copy, Mail, MessageCircle, Pencil, Plus, RefreshCw, Video, X } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Clock3, Copy, FileWarning, Mail, MessageCircle, Pencil, Plus, RefreshCw, Video, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { isAdminEmail } from '@/lib/admin-email'
+import { getRole } from '@/lib/roles'
 import { AdminMeetings } from './AdminMeetings'
 import { scheduleReadiness } from './schedule-readiness'
 
@@ -77,6 +78,7 @@ export function MeetDashboard() {
   const [password, setPassword] = useState('')
   const [signedOut, setSignedOut] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [isEmployee, setIsEmployee] = useState(false)
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
   const [now, setNow] = useState(0)
   const requestKey = useRef<{ fingerprint: string; body: string; key: string } | null>(null)
@@ -93,6 +95,7 @@ export function MeetDashboard() {
       if (!data.session) {
         setSignedOut(true)
         setIsAdmin(false)
+        setIsEmployee(false)
         setItems([])
         return
       }
@@ -101,9 +104,11 @@ export function MeetDashboard() {
       if (version !== authVersion.current) return
       if (userError || !userData.user) {
         setIsAdmin(false)
+        setIsEmployee(false)
         throw new Error('Your identity could not be verified. Please refresh or sign in again.')
       }
       setIsAdmin(isAdminEmail(userData.user.email))
+      setIsEmployee(getRole(userData.user.email) !== 'customer')
       const result = await api<{ items: Meeting[] }>('/api/meet/meetings')
       if (version !== authVersion.current) return
       setItems(result.items)
@@ -121,6 +126,7 @@ export function MeetDashboard() {
       if (event === 'SIGNED_OUT' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         authVersion.current += 1
         setIsAdmin(false)
+        setIsEmployee(false)
         setItems([])
         void Promise.resolve().then(load)
       }
@@ -219,7 +225,15 @@ export function MeetDashboard() {
             <Image src="/brandnest-logo.png" alt="" width={38} height={38} className="rounded-full" />
             <span className="text-sm font-bold tracking-tight">brandnest <span className="font-normal text-white/50">/ meet</span></span>
           </Link>
-          <button type="button" onClick={() => void load()} disabled={loading} className={secondaryClass}><RefreshCw size={15} /> Refresh</button>
+          <div className="flex items-center gap-2">
+            {isEmployee && (
+              <Link href="/employee/reports" aria-label="Report an employee" title="Report an employee" className={secondaryClass}>
+                <FileWarning size={15} className="text-red-300" />
+                <span>Report</span>
+              </Link>
+            )}
+            <button type="button" onClick={() => void load()} disabled={loading} className={secondaryClass}><RefreshCw size={15} /> Refresh</button>
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
