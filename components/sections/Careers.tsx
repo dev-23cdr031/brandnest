@@ -560,6 +560,7 @@ export function CareersSection() {
                         {openings.map((o) => (
                           <option key={o.id} value={o.title} className="bg-[#0c0c0c]">{o.title}</option>
                         ))}
+                        <option value="Photographer" className="bg-[#0c0c0c]">Photographer</option>
                         <option value="Other" className="bg-[#0c0c0c]">Other (tell us in the message)</option>
                       </select>
                     </label>

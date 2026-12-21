@@ -6,7 +6,7 @@ import { CareersSection } from '@/components/sections/Careers'
 export const metadata = {
   title: 'Apply Now | Join Brandnest',
   description:
-    'Apply for Full Stack Developer, Flutter Developer, UI/UX Designer, AI Engineer, Digital Marketing, QA, HR, and CRM roles at Brandnest. Internships and full-time positions with mentorship, certificates, and pre-placement offers.',
+    'Apply for Photographer, Full Stack Developer, Flutter Developer, UI/UX Designer, AI Engineer, Digital Marketing, QA, HR, and CRM roles at Brandnest. Internships and full-time positions with mentorship, certificates, and pre-placement offers.',
 }
 
 export default function CareersPage() {
