@@ -1502,56 +1502,56 @@ export default function AdminPage() {
               ))}
               <Link
                 href="/admin/creator-assignments"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <UsersRound className="h-4 w-4 text-red-400" />
                 Creator Assignments
               </Link>
               <Link
                 href="/admin/employees"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/10 px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <UsersRound className="h-4 w-4 text-red-400" />
                 Employee Directory
               </Link>
               <Link
                 href="/admin/reports"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <FileWarning className="h-4 w-4 text-red-400" />
                 Employee Reports
               </Link>
               <Link
                 href="/admin/tickets"
-                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 hover:bg-white/8 hover:text-white transition border border-white/10"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <Ticket className="h-4 w-4 text-blue-400" />
                 Tickets
               </Link>
               <Link
                 href="/dashboard/meet"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <Video className="h-4 w-4 text-red-400" />
                 Meet
               </Link>
               <Link
                 href="/admin/corporate-mail"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <Mail className="h-4 w-4 text-red-400" />
                 Corporate Mail Centre
               </Link>
               <Link
                 href="/admin/analytics/overview"
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-white/80 transition hover:bg-red-500/10 hover:text-white"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <Activity className="h-4 w-4 text-red-400" />
                 Visitor Analytics
               </Link>
               <Link
                 href="/admin/our-projects"
-                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 hover:bg-white/8 hover:text-white transition border border-white/10"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
                 <Briefcase className="h-4 w-4 text-amber-400" />
                 Our Projects
