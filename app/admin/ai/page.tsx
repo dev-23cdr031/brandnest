@@ -358,7 +358,7 @@ export default function AdminAiPage() {
                 ))}
               </div>
               {chatLoading && <div className="mt-3 flex items-center gap-2 text-xs text-red-300"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Analysing verified aggregates</div>}
-              {chatError && <div className="mt-3 rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-200">{chatError}</div>}
+              {chatError && <div role="alert" className="mt-3 rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-200">{chatError}</div>}
               {historyError && <div className="mt-3 rounded-lg border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">{historyError}</div>}
             </div>
             <form onSubmit={submitQuestion} className="border-t border-white/10 p-3">

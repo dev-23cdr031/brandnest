@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { allowRequest, denied, InputError, isObject, json, readJson, requireAdmin, sameOrigin } from '@/lib/corporate-mail/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { getCopilotData, type DateRange, validateDateRange } from '@/lib/ai-copilot/analytics'
+import { classifyGeminiHttpError, GEMINI_GENERATE_CONTENT_URL, parseGeminiTextResponse } from '@/lib/ai-copilot/provider'
 import { answerMatchesSnapshot, buildProviderPrompt, classifyAction, inferAction, inferTimeframe, normalizeQuestion, unavailableQuestionDomain, validateConversationId, type AiAction } from '@/lib/ai-copilot/validation'
 
 const actionLabels: Record<AiAction, string> = {
@@ -227,7 +228,7 @@ export async function POST(request: NextRequest) {
     }
     const unavailableDomain = question ? unavailableQuestionDomain(question, priorTopics) : null
 
-    const apiKey = process.env.GEMINI_API_KEY
+    const apiKey = process.env.GEMINI_API_KEY?.trim()
     if (!unavailableDomain && !apiKey) {
       await recordAudit(actor.id, action, range, 'configuration_unavailable', conversationId)
       return json({
@@ -279,7 +280,7 @@ export async function POST(request: NextRequest) {
       let response: Response
       try {
         response = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
+          GEMINI_GENERATE_CONTENT_URL,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey! },
@@ -295,25 +296,79 @@ export async function POST(request: NextRequest) {
             signal: AbortSignal.timeout(20_000),
           },
         )
-      } catch {
-        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite)
-        return json({ error: { code: 'ai_unavailable', message: 'Gemini could not be reached. Please retry.' }, conversationId: conversationIdForWrite }, 502)
+      } catch (error) {
+        const category = error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network_error'
+        console.warn('[ai-copilot] Gemini provider request failed', { status: null, category })
+        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, { providerErrorCategory: category })
+        const message = category === 'timeout'
+          ? 'Gemini did not respond in time. Please retry.'
+          : 'Brandnest could not reach Gemini. Check the connection and retry.'
+        return json({
+          error: { code: category === 'timeout' ? 'gemini_timeout' : 'gemini_network_error', message, retryable: true },
+          conversationId: conversationIdForWrite,
+        }, 502)
       }
 
       if (!response.ok) {
-        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, { httpStatus: response.status })
-        return json({ error: { code: 'ai_unavailable', message: 'Gemini is temporarily unavailable. Please retry.' }, conversationId: conversationIdForWrite }, 502)
+        const failure = classifyGeminiHttpError(response.status)
+        console.warn('[ai-copilot] Gemini provider request failed', {
+          status: response.status,
+          category: failure.category,
+        })
+        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, {
+          httpStatus: response.status,
+          providerErrorCategory: failure.category,
+        })
+        return json({
+          error: {
+            code: failure.code,
+            message: failure.message,
+            retryable: failure.retryable,
+          },
+          conversationId: conversationIdForWrite,
+        }, failure.responseStatus)
       }
 
+      let result: unknown
       try {
-        const result = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
-        answer = result.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim() || ''
+        result = await response.json()
       } catch {
-        answer = ''
+        const category = 'invalid_json_response'
+        console.warn('[ai-copilot] Gemini provider response could not be parsed', {
+          status: response.status,
+          category,
+        })
+        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, {
+          httpStatus: response.status,
+          providerErrorCategory: category,
+        })
+        return json({
+          error: { code: 'gemini_invalid_response', message: 'Gemini returned an unreadable response. Please retry.', retryable: true },
+          conversationId: conversationIdForWrite,
+        }, 502)
       }
+
+      const parsed = parseGeminiTextResponse(result)
+      answer = parsed.text
       if (!answer) {
-        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite)
-        return json({ error: { code: 'ai_unavailable', message: 'Gemini returned an empty response. Please retry.' }, conversationId: conversationIdForWrite }, 502)
+        const category = parsed.emptyCategory || 'empty_response'
+        console.warn('[ai-copilot] Gemini provider returned no text', {
+          status: response.status,
+          category,
+        })
+        await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, {
+          httpStatus: response.status,
+          providerErrorCategory: category,
+        })
+        const message = category === 'prompt_blocked'
+          ? 'Gemini could not answer this request. Rephrase it and try again.'
+          : category === 'max_tokens'
+            ? 'Gemini did not return a complete answer. Try a shorter question.'
+            : 'Gemini returned an empty response. Please retry.'
+        return json({
+          error: { code: 'gemini_empty_response', message, retryable: true },
+          conversationId: conversationIdForWrite,
+        }, 502)
       }
       answer = answer.slice(0, 8000)
       if (!answerMatchesSnapshot(answer, data, range)) {

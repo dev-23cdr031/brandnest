@@ -25,6 +25,7 @@ For local Next.js development, add it to `.env.local`. Do not prefix it with `NE
 
 Until the key is configured, overview data can still be read, while chat requests return an explicit `ai_unavailable` configuration error.
 The key is sent to Google's Gemini endpoint in a server-side request header and is never exposed to browser code.
+The server currently uses the `gemini-3-flash-preview` model with the Gemini API `v1beta` `generateContent` endpoint. Restart the Next.js server after changing `.env.local` so the server process reloads environment variables.
 
 ## 3. Required Supabase server configuration
 

@@ -123,6 +123,26 @@ test('provider prompt includes the sanitized current question and only the suppl
   assert.doesNotMatch(route, /contents:\s*\[\s*\{ role: 'assistant'/)
 })
 
+test('Gemini provider errors are categorized and response text is parsed safely', () => {
+  const provider = loadTs('lib/ai-copilot/provider.ts')
+  assert.equal(provider.GEMINI_MODEL, 'gemini-3-flash-preview')
+  assert.match(provider.GEMINI_GENERATE_CONTENT_URL, /v1beta\/models\/gemini-3-flash-preview:generateContent$/)
+  assert.equal(provider.classifyGeminiHttpError(400).category, 'invalid_request')
+  assert.equal(provider.classifyGeminiHttpError(401).category, 'authentication_or_permission')
+  assert.equal(provider.classifyGeminiHttpError(403).category, 'authentication_or_permission')
+  assert.equal(provider.classifyGeminiHttpError(404).category, 'model_or_endpoint_unavailable')
+  assert.equal(provider.classifyGeminiHttpError(429).category, 'rate_limit_or_quota')
+  assert.equal(provider.classifyGeminiHttpError(429).responseStatus, 503)
+  assert.equal(provider.classifyGeminiHttpError(500).category, 'provider_unavailable')
+  assert.equal(provider.classifyGeminiHttpError(503).category, 'provider_unavailable')
+  assert.equal(provider.classifyGeminiHttpError(418).category, 'provider_error')
+  assert.deepEqual(provider.parseGeminiTextResponse({
+    candidates: [{ content: { parts: [{ text: ' Grounded answer.' }] } }],
+  }), { text: 'Grounded answer.', emptyCategory: null })
+  assert.equal(provider.parseGeminiTextResponse({ promptFeedback: { blockReason: 'SAFETY' } }).emptyCategory, 'prompt_blocked')
+  assert.equal(provider.parseGeminiTextResponse({ candidates: [{ finishReason: 'MAX_TOKENS' }] }).emptyCategory, 'max_tokens')
+})
+
 test('audit failures are surfaced and supplied conversations are owner-checked before audit calls', async () => {
   const routePath = path.join(__dirname, '..', 'app', 'api', 'admin', 'ai-copilot', 'route.ts')
   const routeSource = fs.readFileSync(routePath, 'utf8')
@@ -145,6 +165,7 @@ test('audit failures are surfaced and supplied conversations are owner-checked b
       },
     },
     '@/lib/ai-copilot/analytics': {},
+    '@/lib/ai-copilot/provider': loadTs('lib/ai-copilot/provider.ts'),
     '@/lib/ai-copilot/validation': validation,
   })
   await assert.rejects(route.recordAudit('owner', 'overview', 'today', 'success', null), /AUDIT_WRITE_FAILED/)
@@ -209,10 +230,12 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
       }),
       validateDateRange: value => value === undefined ? '30d' : value,
     },
+    '@/lib/ai-copilot/provider': loadTs('lib/ai-copilot/provider.ts'),
     '@/lib/ai-copilot/validation': validation,
   })
 
   const previousFetch = global.fetch
+  const previousApiKey = process.env.GEMINI_API_KEY
   let fetchCalls = 0
   global.fetch = async () => { fetchCalls += 1; throw new Error('Gemini must not be called') }
   try {
@@ -264,8 +287,42 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
     assert.equal(failedResponse.status, 503)
     assert.equal(failedResponse.body.error.code, 'history_unavailable')
     assert.equal(failedAudits.at(-1).metadata.stage, 'conversation_metadata_update')
+
+    process.env.GEMINI_API_KEY = 'test-server-key'
+    let providerRequest
+    global.fetch = async (url, options) => {
+      fetchCalls += 1
+      providerRequest = { url, options }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: 'The verified lead intake aggregate is unavailable in this test.' }] } }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    const providerWrites = []
+    const providerAudits = []
+    const providerRoute = makeRoute(
+      false,
+      providerWrites,
+      providerAudits,
+      'How many leads from alex@example.com?',
+    )
+    const providerResponse = await providerRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(providerResponse.status, 200)
+    assert.equal(providerResponse.body.answer, 'The verified lead intake aggregate is unavailable in this test.')
+    assert.equal(providerResponse.body.conversationId, '00000000-0000-4000-8000-000000000001')
+    assert.deepEqual(providerWrites.map(item => item.role), ['user', 'assistant'])
+    assert.equal(providerAudits.at(-1).metadata.outcome, 'success')
+    assert.equal(providerAudits.at(-1).metadata.provider, 'gemini')
+    assert.match(providerRequest.url, /models\/gemini-3-flash-preview:generateContent$/)
+    assert.equal(providerRequest.options.headers['x-goog-api-key'], 'test-server-key')
+    const providerBody = JSON.parse(providerRequest.options.body)
+    assert.match(providerBody.contents[0].parts[0].text, /Sanitized current question: How many leads from \[redacted email\]\?/)
+    assert.doesNotMatch(providerBody.contents[0].parts[0].text, /alex@example\.com/)
+    assert.match(providerBody.contents[0].parts[0].text, /Aggregate data:/)
+    assert.equal(fetchCalls, 1)
   } finally {
     global.fetch = previousFetch
+    if (previousApiKey === undefined) delete process.env.GEMINI_API_KEY
+    else process.env.GEMINI_API_KEY = previousApiKey
   }
 })
 
@@ -419,7 +476,10 @@ test('copilot route has fixed tables, server-side key, explicit configuration fa
   assert.match(route, /answerMatchesSnapshot\(answer, data, range\)/)
   assert.match(route, /unavailableDomain[\s\S]*?provider = 'none'/)
   assert.match(route, /metadataUpdate\.error/)
-  assert.match(route, /gemini-3\.8-flash:generateContent/)
+  assert.match(route, /GEMINI_GENERATE_CONTENT_URL/)
+  assert.match(route, /providerErrorCategory: failure\.category/)
+  assert.match(route, /Gemini provider request failed/)
+  assert.match(route, /buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics\)/)
   assert.doesNotMatch(route, /metadata:\s*\{[^}]*prompt/i)
   assert.match(route, /requireAdmin\(request\)/)
   assert.match(route, /requestAllowed\(actor\.id, request, 'ai-copilot'/)
