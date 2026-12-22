@@ -1508,6 +1508,13 @@ export default function AdminPage() {
                 Creator Assignments
               </Link>
               <Link
+                href="/admin/login-users"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
+              >
+                <LogIn className="h-4 w-4 text-red-400" />
+                Login Users
+              </Link>
+              <Link
                 href="/admin/employees"
                 className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
@@ -1541,6 +1548,13 @@ export default function AdminPage() {
               >
                 <Mail className="h-4 w-4 text-red-400" />
                 Corporate Mail Centre
+              </Link>
+              <Link
+                href="/admin/ai"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
+              >
+                <Sparkles className="h-4 w-4 text-red-400" />
+                Brandnest AI
               </Link>
               <Link
                 href="/admin/analytics/overview"

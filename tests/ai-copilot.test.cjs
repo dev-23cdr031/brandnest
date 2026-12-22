@@ -1,0 +1,429 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const ts = require('typescript')
+
+function loadTs(relativePath, mocks = {}) {
+  const source = fs.readFileSync(path.join(__dirname, '..', relativePath), 'utf8')
+  const javascript = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+  }).outputText
+  const loaded = { exports: {} }
+  new Function('require', 'module', 'exports', javascript)(
+    (id) => Object.prototype.hasOwnProperty.call(mocks, id) ? mocks[id] : require(id),
+    loaded,
+    loaded.exports,
+  )
+  return loaded.exports
+}
+
+test('strict payment parsing rejects malformed, signed, and scientific amounts', () => {
+  const analytics = loadTs('lib/ai-copilot/analytics.ts', {
+    'server-only': {},
+    '@/lib/supabase-admin': { supabaseAdmin: null },
+  })
+  assert.equal(analytics.parseStrictAmount('1250'), 1250)
+  assert.equal(analytics.parseStrictAmount('1250.50'), 1250.5)
+  assert.equal(analytics.parseStrictAmount('0.00'), 0)
+  for (const value of [' 1250', '1250 ', '1,250', '-10', '+10', '1e3', '12.345', 'abc', null, 1250]) {
+    assert.equal(analytics.parseStrictAmount(value), null)
+  }
+})
+
+test('action validation only accepts fixed intents and date ranges', () => {
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const analytics = loadTs('lib/ai-copilot/analytics.ts', {
+    'server-only': {},
+    '@/lib/supabase-admin': { supabaseAdmin: null },
+  })
+  assert.equal(validation.classifyAction('finance'), 'finance')
+  assert.equal(validation.classifyAction('DROP TABLE orders'), null)
+  assert.equal(validation.validateConversationId('not-a-uuid'), null)
+  assert.equal(validation.normalizeQuestion('  How many leads?\n'), 'How many leads?')
+  assert.equal(validation.normalizeQuestion(' '.repeat(501)), null)
+  assert.equal(validation.inferAction('How is CRM team performance?'), 'overview')
+  assert.equal(validation.inferAction('How much income was collected?'), 'finance')
+  assert.equal(validation.inferAction('What revenue is due?'), 'finance')
+  assert.equal(validation.inferAction('Show employee tasks and attendance'), 'overview')
+  assert.equal(validation.unavailableQuestionDomain('List employee tasks and performance'), 'Employee tasks and performance')
+  assert.equal(validation.unavailableQuestionDomain('How is lead follow-up going?'), 'Lead follow-up and conversion')
+  assert.equal(validation.unavailableQuestionDomain('Who are the project names?'), 'Employee and project names')
+  assert.equal(validation.unavailableQuestionDomain('What are the expenses?'), 'Expenses')
+  assert.equal(validation.unavailableQuestionDomain('How much did we spend this month?'), 'Expenses')
+  assert.equal(validation.unavailableQuestionDomain('Who is absent today?'), 'Attendance')
+  assert.equal(validation.unavailableQuestionDomain('Which employees are late or irregular with attendance?'), 'Attendance')
+  assert.equal(validation.unavailableQuestionDomain('How many late payments are there?'), null)
+  assert.equal(validation.unavailableQuestionDomain('Who has not submitted employee reports?'), 'Report submissions')
+  assert.equal(validation.unavailableQuestionDomain('Are any projects delayed or overdue?'), 'Project deadlines and delays')
+  assert.equal(validation.unavailableQuestionDomain('Are any projects late?'), 'Project deadlines and delays')
+  assert.equal(validation.unavailableQuestionDomain('What is the deadline status for projects?'), 'Project deadlines and delays')
+  assert.equal(validation.unavailableQuestionDomain('Which teams have pending work?'), 'Team and department performance')
+  assert.equal(validation.unavailableQuestionDomain('Which ones?', ['overview', 'projects']), 'Employee and project names')
+  assert.equal(validation.unavailableQuestionDomain('Which ones?', ['finance']), null)
+  assert.equal(validation.unavailableQuestionDomain('Who has completed the most tasks?'), 'Employee tasks and performance')
+  assert.equal(validation.unavailableQuestionDomain('How is department performance?'), 'Team and department performance')
+  assert.equal(validation.inferTimeframe('How many payments today?'), 'today')
+  assert.equal(validation.inferTimeframe('How much income this month?'), 'thisMonth')
+  assert.equal(validation.inferTimeframe('Compare the last 7 days'), '7d')
+  assert.equal(validation.inferTimeframe('Show the last 30 days'), '30d')
+  assert.equal(validation.inferTimeframe('Show the last 90 days'), '90d')
+  assert.equal(validation.inferTimeframe('Show all time'), 'all')
+  assert.equal(validation.inferTimeframe('Summarize operations'), null)
+  assert.deepEqual(['today', 'thisMonth', '7d', '30d', '90d', 'all'].map(value => analytics.validateDateRange(value)), ['today', 'thisMonth', '7d', '30d', '90d', 'all'])
+  assert.throws(() => analytics.validateDateRange('this-year'), /INVALID_DATE_RANGE/)
+  assert.match(validation.fixedActionPrompt('finance'), /Never call these revenue or infer a currency/)
+  assert.match(validation.fixedActionPrompt('finance'), /amount_due total is all-time/)
+  assert.match(validation.fixedActionPrompt('finance'), /Payment status counts are all-time/)
+})
+
+test('answer numeric claims and reporting windows must match the supplied snapshot', () => {
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const snapshot = {
+    range: '30d',
+    generatedAt: '2026-12-22T11:00:00.000Z',
+    finance: { totalDue: 1250.5, totalPaid: 950, duePeriod: 'all_time' },
+    leadIntake: { count: 3 },
+  }
+  assert.equal(validation.answerMatchesSnapshot('Due is 1,250.50 and paid is 950.', snapshot, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 30 days.', snapshot, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('There were 4 leads.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 7 days.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 30 calendar days, compared with 3 last 7 days.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('As of 2026-12-22, there were 3 leads.', snapshot, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('As of 2026-12-21, there were 3 leads.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('Project Apollo has 3 items.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('There are three leads.', snapshot, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('There are four leads.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('The total is 1.25k.', { ...snapshot, leadIntake: { count: 1250 } }, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('The total is 1,250.50 USD.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('Amount due in the last 30 days was 1,250.50.', snapshot, '30d'), false)
+  assert.equal(validation.answerMatchesSnapshot('All-time amount due is 1,250.50; amount paid in the last 30 days was 950.', snapshot, '30d'), true)
+})
+
+test('provider prompt includes the sanitized current question and only the supplied aggregate context', () => {
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const prompt = validation.buildProviderPrompt(
+    'Email alex@example.com or call +1 (415) 555-0132 about collected payments today since 2026-12-22',
+    'finance',
+    { finance: { totalPaid: 12, currency: 'unknown' } },
+    ['finance'],
+  )
+  assert.match(prompt, /Sanitized current question: Email \[redacted email\] or call \[redacted phone\] about collected payments today since 2026-12-22/)
+  assert.match(prompt, /Fixed action: Explain only the recorded project payment aggregates/)
+  assert.match(prompt, /"totalPaid":12/)
+  assert.match(prompt, /Prior topics \(fixed categories only\): Recorded project payments/)
+  assert.doesNotMatch(prompt, /alex@example\.com|415\) 555-0132/)
+
+  const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'admin', 'ai-copilot', 'route.ts'), 'utf8')
+  assert.match(route, /parts:\s*\[\{ text: buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics\) \}\]/)
+  assert.match(route, /range = inferTimeframe\(question \|\| ''\) \|\| range/)
+  assert.match(route, /\.select\('content'\)[\s\S]*?\.eq\('role', 'user'\)/)
+  assert.doesNotMatch(route, /\.eq\('role', 'assistant'\)/)
+  assert.doesNotMatch(route, /contents:\s*\[\s*\{ role: 'assistant'/)
+})
+
+test('audit failures are surfaced and supplied conversations are owner-checked before audit calls', async () => {
+  const routePath = path.join(__dirname, '..', 'app', 'api', 'admin', 'ai-copilot', 'route.ts')
+  const routeSource = fs.readFileSync(routePath, 'utf8')
+  const ownedCheck = routeSource.indexOf("const owned = await supabaseAdmin")
+  const apiKeyCheck = routeSource.indexOf("const apiKey = process.env.GEMINI_API_KEY")
+  const missingKeyAudit = routeSource.indexOf("recordAudit(actor.id, action, range, 'configuration_unavailable', conversationId)")
+  assert.ok(ownedCheck >= 0 && ownedCheck < apiKeyCheck && apiKeyCheck < missingKeyAudit)
+  assert.match(routeSource, /if \(result\.error\) throw new Error\('AUDIT_WRITE_FAILED'\)/)
+  assert.match(routeSource, /code: 'audit_unavailable'[\s\S]*?Copilot audit could not be recorded/)
+
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const route = loadTs('app/api/admin/ai-copilot/route.ts', {
+    'next/server': {},
+    '@/lib/corporate-mail/server': {},
+    '@/lib/supabase-admin': {
+      supabaseAdmin: {
+        from() {
+          return { insert: async () => ({ error: { message: 'audit insert failed' } }) }
+        },
+      },
+    },
+    '@/lib/ai-copilot/analytics': {},
+    '@/lib/ai-copilot/validation': validation,
+  })
+  await assert.rejects(route.recordAudit('owner', 'overview', 'today', 'success', null), /AUDIT_WRITE_FAILED/)
+})
+
+test('unavailable-domain questions bypass Gemini, save chat history, and surface metadata update errors', async () => {
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const makeRoute = (metadataFails, writes, audits, message = 'What is the attendance rate?', previousMessages = [], conversationId = null) => loadTs('app/api/admin/ai-copilot/route.ts', {
+    'next/server': {},
+    '@/lib/corporate-mail/server': {
+      allowRequest: async () => true,
+      denied: (status = 403) => ({ status }),
+      InputError: class InputError extends Error {},
+      isObject: value => Boolean(value && typeof value === 'object' && !Array.isArray(value)),
+      json: (body, status = 200) => ({ body, status }),
+      readJson: async () => ({ message, ...(conversationId ? { conversationId } : {}) }),
+      requireAdmin: async () => ({ id: 'user-1' }),
+      sameOrigin: () => true,
+    },
+    '@/lib/supabase-admin': {
+      supabaseAdmin: {
+        from(table) {
+          let inserted = false
+          let updated = false
+          const query = {
+            insert(payload) {
+              inserted = true
+              if (table === 'brandnest_ai_messages') writes.push(payload)
+              if (table === 'brandnest_ai_audit') audits.push(payload)
+              return this
+            },
+            select() { return this },
+            maybeSingle: async () => ({
+              data: updated && metadataFails ? null : { id: '00000000-0000-4000-8000-000000000001' },
+              error: null,
+            }),
+            update() { updated = true; return this },
+            eq() { return this },
+            order() { return this },
+            limit() { return this },
+            then(resolve) {
+              const error = table === 'brandnest_ai_conversations' && metadataFails ? { message: 'metadata update failed' } : null
+              const data = table === 'brandnest_ai_messages' && !inserted ? previousMessages : undefined
+              return Promise.resolve({ data, error }).then(resolve)
+            },
+          }
+          return query
+        },
+      },
+    },
+    '@/lib/ai-copilot/analytics': {
+      getCopilotData: async range => ({
+        range, generatedAt: '2026-12-22T11:00:00.000Z',
+        finance: {}, leadIntake: {}, crm: {}, projects: {}, orders: {},
+        unavailable: [
+          { domain: 'Attendance', reason: 'No verified attendance ledger is present in the deployed schema.' },
+          { domain: 'Report submissions', reason: 'No verified submission-tracking table is present.' },
+          { domain: 'Project deadlines and delays', reason: 'No verified deadline-tracking data is present.' },
+          { domain: 'Team and department performance', reason: 'No verified team or department performance records or scoped analytics are present.' },
+          { domain: 'Employee and project names', reason: 'The aggregate API supplies counts and statuses only; it contains no verified employee or project names.' },
+        ],
+      }),
+      validateDateRange: value => value === undefined ? '30d' : value,
+    },
+    '@/lib/ai-copilot/validation': validation,
+  })
+
+  const previousFetch = global.fetch
+  let fetchCalls = 0
+  global.fetch = async () => { fetchCalls += 1; throw new Error('Gemini must not be called') }
+  try {
+    const writes = []
+    const audits = []
+    const route = makeRoute(false, writes, audits)
+    const response = await route.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(response.status, 200)
+    assert.match(response.body.answer, /No verified attendance ledger/)
+    assert.deepEqual(writes.map(item => item.role), ['user', 'assistant'])
+    assert.equal(audits[0].metadata.provider, 'none')
+    assert.equal(fetchCalls, 0)
+
+    for (const [message, domain] of [
+      ['Who is frequently late for attendance?', 'Attendance'],
+      ['Who has not submitted employee reports?', 'Report submissions'],
+      ['Are any projects delayed or overdue?', 'Project deadlines and delays'],
+      ['Which teams have pending work?', 'Team and department performance'],
+    ]) {
+      const domainWrites = []
+      const domainAudits = []
+      const domainRoute = makeRoute(false, domainWrites, domainAudits, message)
+      const domainResponse = await domainRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+      assert.equal(domainResponse.status, 200, message)
+      assert.ok(domainResponse.body.answer.startsWith(`${domain} is unavailable:`), message)
+      assert.equal(domainAudits[0].metadata.provider, 'none', message)
+    }
+
+    const followupWrites = []
+    const followupAudits = []
+    const followupRoute = makeRoute(
+      false,
+      followupWrites,
+      followupAudits,
+      'Which ones?',
+      [{ content: 'Show project status counts.' }],
+      '00000000-0000-4000-8000-000000000001',
+    )
+    const followupResponse = await followupRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(followupResponse.status, 200, JSON.stringify(followupResponse.body))
+    assert.match(followupResponse.body.answer, /aggregate API supplies counts and statuses only; it contains no verified employee or project names/i)
+    assert.equal(followupAudits[0].metadata.provider, 'none')
+    assert.equal(fetchCalls, 0)
+
+    const failedWrites = []
+    const failedAudits = []
+    const failedRoute = makeRoute(true, failedWrites, failedAudits)
+    const failedResponse = await failedRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(failedResponse.status, 503)
+    assert.equal(failedResponse.body.error.code, 'history_unavailable')
+    assert.equal(failedAudits.at(-1).metadata.stage, 'conversation_metadata_update')
+  } finally {
+    global.fetch = previousFetch
+  }
+})
+
+test('unavailable sources stay explicit while unrelated aggregates remain available', async () => {
+  const selected = new Map()
+  const rows = {
+    admin_project_payments: [{ amount_due: '100.00', amount_paid: '50.00', status: 'Partial', paid_date: '2026-01-01' }],
+    customer_messages: [{ source: 'contact', created_at: '2026-01-01T00:00:00Z' }],
+    crm_clients: [{ status: 'private@example.test', created_at: '2026-01-01T00:00:00Z' }],
+    admin_projects: [],
+    orders: [{ status: 'New', created_at: '2026-01-01T00:00:00Z' }],
+  }
+  const database = {
+    from(table) {
+      return {
+        select(columns) { selected.set(table, columns); return this },
+        order() { return this },
+        range() { return this },
+        gte() { return this },
+        lte() { return this },
+        then(resolve) {
+          const result = table === 'admin_projects'
+            ? { data: null, error: { code: '42P01', message: 'table not found' } }
+            : { data: rows[table] || [], error: null }
+          return Promise.resolve(result).then(resolve)
+        },
+      }
+    },
+  }
+  const analytics = loadTs('lib/ai-copilot/analytics.ts', {
+    'server-only': {},
+    '@/lib/supabase-admin': { supabaseAdmin: database },
+  })
+  const data = await analytics.getCopilotData('all')
+  assert.equal(data.finance.totalPaid, 50)
+  assert.equal(data.leadIntake.count, 1)
+  assert.equal(data.crm.recordCount, 1)
+  assert.deepEqual(data.crm.statuses, { 'Other / unspecified': 1 })
+  assert.equal(data.orders.count, 1)
+  assert.equal(data.projects.status, 'unavailable')
+  assert.equal(data.projects.count, null)
+  assert.match(data.unavailable.find(item => item.domain === 'Admin projects').reason, /not available/)
+  assert.deepEqual(selected.get('customer_messages'), 'created_at,source')
+})
+
+test('today and this-month bounds are precise while project status stays current-state', async () => {
+  const queries = []
+  const database = {
+    from(table) {
+      const queryFilters = []
+      queries.push({ table, filters: queryFilters })
+      return {
+        select() { return this },
+        order() { return this },
+        range() { return this },
+        gte(column, value) { queryFilters.push(['gte', column, value]); return this },
+        lte(column, value) { queryFilters.push(['lte', column, value]); return this },
+        then(resolve) { return Promise.resolve({ data: [], error: null }).then(resolve) },
+      }
+    },
+  }
+  const analytics = loadTs('lib/ai-copilot/analytics.ts', {
+    'server-only': {},
+    '@/lib/supabase-admin': { supabaseAdmin: database },
+  })
+  const now = new Date()
+  const today = now.toISOString().slice(0, 10)
+  await analytics.getCopilotData('today')
+  assert.deepEqual(queries.find(query => query.table === 'admin_project_payments' && query.filters.length).filters, [['gte', 'paid_date', today], ['lte', 'paid_date', today]])
+  assert.deepEqual(queries.find(query => query.table === 'customer_messages').filters[0], ['gte', 'created_at', `${today}T00:00:00.000Z`])
+  assert.deepEqual(queries.find(query => query.table === 'admin_projects').filters, [])
+
+  const firstOfMonth = new Date(now)
+  firstOfMonth.setUTCDate(1)
+  firstOfMonth.setUTCHours(0, 0, 0, 0)
+  await analytics.getCopilotData('thisMonth')
+  assert.deepEqual(queries.filter(query => query.table === 'admin_project_payments' && query.filters.length).at(-1).filters, [
+    ['gte', 'paid_date', firstOfMonth.toISOString().slice(0, 10)],
+    ['lte', 'paid_date', today],
+  ])
+})
+
+test('amount_due stays all-time while amount_paid uses the selected paid_date window', async () => {
+  const queries = []
+  const database = {
+    from(table) {
+      const query = { table, columns: '', filters: [] }
+      queries.push(query)
+      return {
+        select(columns) { query.columns = columns; return this },
+        order() { return this },
+        range() { return this },
+        gte(column, value) { query.filters.push(['gte', column, value]); return this },
+        lte(column, value) { query.filters.push(['lte', column, value]); return this },
+        then(resolve) {
+          const data = table === 'admin_project_payments' && query.columns === 'amount_due'
+            ? [{ amount_due: '100.00' }, { amount_due: '40.00' }]
+            : table === 'admin_project_payments' && query.columns === 'status'
+            ? [{ status: 'Paid' }, { status: 'Pending' }, { status: 'Overdue' }]
+            : table === 'admin_project_payments'
+            ? [{ amount_paid: '25.00', paid_date: '2026-12-20' }]
+              : []
+          return Promise.resolve({ data, error: null }).then(resolve)
+        },
+      }
+    },
+  }
+  const analytics = loadTs('lib/ai-copilot/analytics.ts', {
+    'server-only': {},
+    '@/lib/supabase-admin': { supabaseAdmin: database },
+  })
+  const data = await analytics.getCopilotData('7d')
+  const dueQuery = queries.find(query => query.table === 'admin_project_payments' && query.columns === 'amount_due')
+  const paidQuery = queries.find(query => query.table === 'admin_project_payments' && query.columns === 'amount_paid,paid_date')
+  const statusQuery = queries.find(query => query.table === 'admin_project_payments' && query.columns === 'status')
+  assert.deepEqual(dueQuery.filters, [])
+  assert.deepEqual(paidQuery.filters.map(([kind, column]) => [kind, column]), [['gte', 'paid_date'], ['lte', 'paid_date']])
+  assert.deepEqual(statusQuery.filters, [])
+  assert.equal(data.finance.totalDue, 140)
+  assert.equal(data.finance.totalPaid, 25)
+  assert.deepEqual(data.finance.statuses, { Paid: 1, Pending: 1, Overdue: 1 })
+  assert.equal(data.finance.statusPeriod, 'all_time')
+  assert.equal(data.finance.malformedDueRows, 0)
+  assert.equal(data.finance.malformedPaidRows, 0)
+  assert.equal(data.finance.duePeriod, 'all_time')
+  assert.equal(data.finance.paidPeriod, '7d')
+})
+
+test('AI migration enables RLS, revokes direct grants, and guards conversation ownership', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '035_brandnest_ai_copilot.sql'), 'utf8')
+  assert.match(migration, /alter table public\.brandnest_ai_conversations enable row level security/i)
+  assert.match(migration, /alter table public\.brandnest_ai_messages enable row level security/i)
+  assert.match(migration, /alter table public\.brandnest_ai_audit enable row level security/i)
+  assert.doesNotMatch(migration, /grant (?:select|insert|update|delete|all).*to (?:anon|authenticated)/i)
+  assert.match(migration, /owner_id = auth\.uid\(\)/i)
+  assert.match(migration, /brandnest_ai_message_owner_guard/i)
+  assert.match(migration, /where id = new\.conversation_id and owner_id = new\.owner_id/i)
+})
+
+test('copilot route has fixed tables, server-side key, explicit configuration failure, and metadata-only audit', () => {
+  const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'admin', 'ai-copilot', 'route.ts'), 'utf8')
+  const analytics = fs.readFileSync(path.join(__dirname, '..', 'lib', 'ai-copilot', 'analytics.ts'), 'utf8')
+  for (const table of ['admin_project_payments', 'customer_messages', 'crm_clients', 'admin_projects', 'orders']) {
+    assert.match(analytics, new RegExp(table))
+  }
+  assert.match(route, /process\.env\.GEMINI_API_KEY/)
+  assert.doesNotMatch(route, /NEXT_PUBLIC_GEMINI_API_KEY/)
+  assert.match(route, /GEMINI_API_KEY is not configured/)
+  assert.doesNotMatch(route, /customer_messages.*select\(['"][^'"]*(name|email|phone|description)/i)
+  assert.match(route, /metadata: \{ range, intent: action, outcome,/)
+  assert.match(route, /answerMatchesSnapshot\(answer, data, range\)/)
+  assert.match(route, /unavailableDomain[\s\S]*?provider = 'none'/)
+  assert.match(route, /metadataUpdate\.error/)
+  assert.match(route, /gemini-3\.8-flash:generateContent/)
+  assert.doesNotMatch(route, /metadata:\s*\{[^}]*prompt/i)
+  assert.match(route, /requireAdmin\(request\)/)
+  assert.match(route, /requestAllowed\(actor\.id, request, 'ai-copilot'/)
+  assert.match(route, /sameOrigin\(request\)/)
+  assert.match(route, /\.eq\('conversation_id', conversationId\)[\s\S]*?\.eq\('owner_id', actor\.id\)/)
+  assert.doesNotMatch(route, /text:\s*input\.message/)
+})
