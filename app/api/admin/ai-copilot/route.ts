@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server'
 import { allowRequest, denied, InputError, isObject, json, readJson, requireAdmin, sameOrigin } from '@/lib/corporate-mail/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
-import { getCopilotData, type DateRange, validateDateRange } from '@/lib/ai-copilot/analytics'
+import { getCopilotData, type CopilotData, type DateRange, validateDateRange } from '@/lib/ai-copilot/analytics'
 import { classifyGeminiHttpError, GEMINI_GENERATE_CONTENT_URL, parseGeminiTextResponse } from '@/lib/ai-copilot/provider'
-import { answerMatchesSnapshot, buildProviderPrompt, classifyAction, inferAction, inferTimeframe, normalizeQuestion, unavailableQuestionDomain, validateConversationId, type AiAction } from '@/lib/ai-copilot/validation'
+import { buildProviderPrompt, classifyAction, inferAction, inferTimeframe, normalizeQuestion, unavailableQuestionDomain, validateConversationId, verifyAnswerAgainstSnapshot, type AiAction } from '@/lib/ai-copilot/validation'
 
 const actionLabels: Record<AiAction, string> = {
   overview: 'Operational overview',
@@ -14,6 +14,87 @@ const actionLabels: Record<AiAction, string> = {
 }
 
 const allowedRequestFields = new Set(['action', 'message', 'range', 'conversationId'])
+
+function aggregateAvailability(data: CopilotData) {
+  const status = (value: string | undefined) => value === 'verified' || value === 'partial' ? value : 'unavailable'
+  return {
+    payments: status(data.finance?.status),
+    leadIntake: status(data.leadIntake?.status),
+    crm: status(data.crm?.status),
+    projects: status(data.projects?.status),
+    orders: status(data.orders?.status),
+  }
+}
+
+function dateRangeLabel(range: DateRange) {
+  const labels: Record<DateRange, string> = {
+    today: 'today',
+    thisMonth: 'this month',
+    '7d': 'the last 7 days',
+    '30d': 'the last 30 days',
+    '90d': 'the last 90 days',
+    all: 'all available records',
+  }
+  return labels[range]
+}
+
+function verificationFailureMessage(
+  reason: string,
+  question: string,
+  availability: ReturnType<typeof aggregateAvailability>,
+  range: DateRange,
+) {
+  const text = question.toLowerCase()
+  const rangeLabel = dateRangeLabel(range)
+  const selectedSources: Array<[keyof typeof availability, string]> = /\border(?:s)?\b/.test(text)
+    ? [['orders', 'order']]
+    : /\b(?:lead|leads)\b/.test(text) && /\b(?:receiv(?:e|ed)|intake|submission)s?\b/.test(text)
+      ? [['leadIntake', 'lead intake']]
+      : /\b(?:crm|clients?)\b/.test(text)
+        ? [['crm', 'CRM']]
+        : /\b(?:lead|leads)\b/.test(text)
+          ? [['leadIntake', 'lead intake'], ['crm', 'CRM']]
+          : /\b(?:payment|payments|amount[_ ]due|amount[_ ]paid|finance|revenue|income|collected)\b/.test(text)
+            ? [['payments', 'payment']]
+            : /\bprojects?\b/.test(text)
+              ? [['projects', 'project']]
+              : Object.entries(availability) as Array<[keyof typeof availability, string]>
+  const unavailable = selectedSources
+    .filter(([key]) => availability[key] === 'unavailable')
+    .map(([, label]) => label)
+  if (reason === 'unavailable_aggregate' && unavailable.length) {
+    return `I couldn't verify this answer because ${unavailable.join(' and ')} data is unavailable for ${rangeLabel}.`
+  }
+  if (reason === 'unavailable_aggregate') {
+    return `I couldn't verify this answer because the required aggregate data is unavailable for ${rangeLabel}.`
+  }
+  if (reason === 'partial_aggregate_not_disclosed') {
+    return `Some aggregate data for ${rangeLabel} is partial; the answer must disclose its incomplete coverage.`
+  }
+  if (reason === 'unsupported_currency') {
+    return 'Currency is not recorded for these project payments, so currency-labelled amounts cannot be verified.'
+  }
+  if (reason === 'invalid_due_period') {
+    return 'Recorded amount due has no due-date tracking and can only be reported as an all-time amount.'
+  }
+  if (reason === 'unsupported_order_revenue') {
+    return 'Order records contain counts only; order prices are not verified revenue.'
+  }
+  if (reason === 'unsupported_metric_value') {
+    return 'The recorded amount_due and amount_paid figures must match their respective totals; amount due is all-time and amount paid uses the selected period.'
+  }
+  if (reason === 'wrong_reporting_period' || reason === 'unsupported_reporting_period') {
+    return `The answer referred to a reporting period that does not match ${rangeLabel}.`
+  }
+  if (reason === 'unsupported_date') {
+    return 'The answer included a date that is not verified for the selected reporting window.'
+  }
+  if (reason === 'unsupported_entity_name') {
+    return 'The answer included names that are not available in the verified aggregate data.'
+  }
+  const sources = selectedSources.map(([, label]) => label).join(' and ')
+  return `A figure in the answer did not match the verified ${sources} aggregates for ${rangeLabel}. Please retry.`
+}
 
 class AuditWriteError extends Error {
   constructor(readonly conversationId: string | null) {
@@ -237,6 +318,8 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await getCopilotData(range)
+    const availability = aggregateAvailability(data)
+    console.info('[ai-copilot] aggregate data loaded', { action, range, availability })
 
     let conversationIdForWrite = conversationId
     if (!conversationIdForWrite) {
@@ -309,6 +392,7 @@ export async function POST(request: NextRequest) {
         }, 502)
       }
 
+      console.info('[ai-copilot] Gemini HTTP response received', { action, range, status: response.status })
       if (!response.ok) {
         const failure = classifyGeminiHttpError(response.status)
         console.warn('[ai-copilot] Gemini provider request failed', {
@@ -334,9 +418,11 @@ export async function POST(request: NextRequest) {
         result = await response.json()
       } catch {
         const category = 'invalid_json_response'
-        console.warn('[ai-copilot] Gemini provider response could not be parsed', {
+        console.warn('[ai-copilot] Gemini response parsing failed', {
+          action,
+          range,
           status: response.status,
-          category,
+          outcome: category,
         })
         await recordAudit(actor.id, action, range, 'provider_error', conversationIdForWrite, {
           httpStatus: response.status,
@@ -350,6 +436,12 @@ export async function POST(request: NextRequest) {
 
       const parsed = parseGeminiTextResponse(result)
       answer = parsed.text
+      console.info('[ai-copilot] Gemini response parsed', {
+        action,
+        range,
+        status: response.status,
+        outcome: answer ? 'text' : parsed.emptyCategory || 'empty_response',
+      })
       if (!answer) {
         const category = parsed.emptyCategory || 'empty_response'
         console.warn('[ai-copilot] Gemini provider returned no text', {
@@ -371,10 +463,21 @@ export async function POST(request: NextRequest) {
         }, 502)
       }
       answer = answer.slice(0, 8000)
-      if (!answerMatchesSnapshot(answer, data, range)) {
+      const verification = verifyAnswerAgainstSnapshot(answer, data, range, question || actionLabels[action])
+      if (!verification.valid) {
+        console.warn('[ai-copilot] answer verification failed', {
+          action,
+          range,
+          aggregateAvailability: availability,
+          reason: verification.reason,
+        })
         await recordAudit(actor.id, action, range, 'answer_verification_failed', conversationIdForWrite)
         return json({
-          error: { code: 'answer_verification_failed', message: 'The answer could not be verified against the selected reporting data. Please retry.', retryable: true },
+          error: {
+            code: 'answer_verification_failed',
+            message: verificationFailureMessage(verification.reason, question || actionLabels[action], availability, range),
+            retryable: true,
+          },
           conversationId: conversationIdForWrite,
         }, 502)
       }

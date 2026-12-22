@@ -82,8 +82,8 @@ test('answer numeric claims and reporting windows must match the supplied snapsh
   const snapshot = {
     range: '30d',
     generatedAt: '2026-12-22T11:00:00.000Z',
-    finance: { totalDue: 1250.5, totalPaid: 950, duePeriod: 'all_time' },
-    leadIntake: { count: 3 },
+    finance: { status: 'verified', totalDue: 1250.5, totalPaid: 950, duePeriod: 'all_time' },
+    leadIntake: { status: 'verified', count: 3 },
   }
   assert.equal(validation.answerMatchesSnapshot('Due is 1,250.50 and paid is 950.', snapshot, '30d'), true)
   assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 30 days.', snapshot, '30d'), true)
@@ -95,10 +95,145 @@ test('answer numeric claims and reporting windows must match the supplied snapsh
   assert.equal(validation.answerMatchesSnapshot('Project Apollo has 3 items.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('There are three leads.', snapshot, '30d'), true)
   assert.equal(validation.answerMatchesSnapshot('There are four leads.', snapshot, '30d'), false)
-  assert.equal(validation.answerMatchesSnapshot('The total is 1.25k.', { ...snapshot, leadIntake: { count: 1250 } }, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('The total is 1.25k.', { ...snapshot, leadIntake: { status: 'verified', count: 1250 } }, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('The total is 1.250,50.', { total: 1250.5 }, 'all'), true)
+  assert.equal(validation.answerMatchesSnapshot('The total is 1,23,456.', { total: 123456 }, 'all'), true)
   assert.equal(validation.answerMatchesSnapshot('The total is 1,250.50 USD.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('Amount due in the last 30 days was 1,250.50.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('All-time amount due is 1,250.50; amount paid in the last 30 days was 950.', snapshot, '30d'), true)
+})
+
+test('answer verification scopes metrics, accepts selected-period dates, and rejects unsupported claims', () => {
+  const validation = loadTs('lib/ai-copilot/validation.ts')
+  const snapshot = {
+    range: 'thisMonth',
+    generatedAt: '2026-12-22T11:00:00.000Z',
+    finance: {
+      status: 'verified', totalDue: 250, totalPaid: 75, records: 2,
+      duePeriod: 'all_time', paidPeriod: 'thisMonth', currency: 'unknown',
+      statuses: { Paid: 1, Pending: 1 },
+    },
+    leadIntake: { status: 'verified', count: 3, contact: 2, wizard: 1, other: 0 },
+    crm: { status: 'verified', recordCount: 5, statuses: {} },
+    projects: { status: 'verified', count: 4, statuses: { Active: 2, Completed: 2 } },
+    orders: { status: 'verified', count: 7, statuses: { New: 3, Completed: 4 } },
+    unavailable: [],
+  }
+  const overviewQuestion = 'Give me a verified operational overview'
+  assert.equal(validation.answerMatchesSnapshot(
+    'Overview: 3 lead submissions, 7 orders, and 4 projects. Recorded payments are reported separately.',
+    snapshot,
+    'thisMonth',
+    overviewQuestion,
+  ), true)
+  assert.equal(validation.answerMatchesSnapshot(
+    'There were 7 orders in the selected month.',
+    snapshot,
+    'thisMonth',
+    'How many orders have we received?',
+  ), true)
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'There were 3 orders.',
+    snapshot,
+    'thisMonth',
+    'How many orders have we received?',
+  ).reason, 'unsupported_number')
+  assert.equal(validation.answerMatchesSnapshot(
+    'There were 3 leads received in December 2026.',
+    snapshot,
+    'thisMonth',
+    'How many leads did we receive this month?',
+  ), true)
+  assert.equal(validation.answerMatchesSnapshot(
+    'Amount due is 250 all-time; amount paid is 75 this month. Currency is unknown.',
+    snapshot,
+    'thisMonth',
+    'What are our recorded project payments?',
+  ), true)
+  assert.equal(validation.answerMatchesSnapshot(
+    'Amount due is 250 all-time, amount paid is 75 this month.',
+    snapshot,
+    'thisMonth',
+    'What are our recorded project payments?',
+  ), true)
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'Amount due is 75 all-time; amount paid is 250 this month.',
+    snapshot,
+    'thisMonth',
+    'What are our recorded project payments?',
+  ).reason, 'unsupported_metric_value')
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'Amount paid is 75 USD.',
+    snapshot,
+    'thisMonth',
+    'What are our recorded project payments?',
+  ).reason, 'unsupported_currency')
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'Amount due is 250 this month.',
+    snapshot,
+    'thisMonth',
+    'What are our recorded project payments?',
+  ).reason, 'invalid_due_period')
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'Orders generated revenue of 7.',
+    snapshot,
+    'thisMonth',
+    'How many orders have we received?',
+  ).reason, 'unsupported_order_revenue')
+  assert.equal(validation.answerMatchesSnapshot(
+    'Order prices are not revenue; the verified order count is 7.',
+    snapshot,
+    'thisMonth',
+    'How many orders have we received?',
+  ), true)
+  assert.equal(validation.answerMatchesSnapshot(
+    'During the last 30 days, there were 7 orders.',
+    snapshot,
+    '30d',
+    'Give me an overview for the last 30 days.',
+  ), true)
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'There were 30 orders during the last 30 days.',
+    snapshot,
+    '30d',
+    'How many orders have we received in the last 30 days?',
+  ).reason, 'unsupported_number')
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'There were 7 orders last month.',
+    snapshot,
+    '30d',
+    'Give me an overview for the last 30 days.',
+  ).reason, 'unsupported_reporting_period')
+
+  const missingOrders = { ...snapshot, orders: { status: 'unavailable', count: null, statuses: {} } }
+  assert.equal(validation.answerMatchesSnapshot(
+    'Order counts are unavailable in the verified data.',
+    missingOrders,
+    'thisMonth',
+    'How many orders have we received?',
+  ), true)
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'There were zero orders.',
+    missingOrders,
+    'thisMonth',
+    'How many orders have we received?',
+  ).reason, 'unavailable_aggregate')
+  const partialOrders = {
+    ...snapshot,
+    orders: { status: 'partial', count: 10_000, statuses: { New: 10_000 }, truncated: true },
+  }
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'There were 10,000 orders.',
+    partialOrders,
+    'thisMonth',
+    'How many orders have we received?',
+  ).reason, 'partial_aggregate_not_disclosed')
+  assert.equal(validation.answerMatchesSnapshot(
+    'At least 10,000 orders were retrieved; coverage is partial.',
+    partialOrders,
+    'thisMonth',
+    'How many orders have we received?',
+  ), true)
 })
 
 test('provider prompt includes the sanitized current question and only the supplied aggregate context', () => {
@@ -219,7 +354,8 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
     '@/lib/ai-copilot/analytics': {
       getCopilotData: async range => ({
         range, generatedAt: '2026-12-22T11:00:00.000Z',
-        finance: {}, leadIntake: {}, crm: {}, projects: {}, orders: {},
+        finance: { status: 'unavailable' }, leadIntake: { status: 'unavailable' },
+        crm: { status: 'unavailable' }, projects: { status: 'unavailable' }, orders: { status: 'unavailable' },
         unavailable: [
           { domain: 'Attendance', reason: 'No verified attendance ledger is present in the deployed schema.' },
           { domain: 'Report submissions', reason: 'No verified submission-tracking table is present.' },
@@ -319,6 +455,21 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
     assert.doesNotMatch(providerBody.contents[0].parts[0].text, /alex@example\.com/)
     assert.match(providerBody.contents[0].parts[0].text, /Aggregate data:/)
     assert.equal(fetchCalls, 1)
+
+    global.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'There were 999 leads received.' }] } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const rejectedRoute = makeRoute(
+      false,
+      [],
+      providerAudits,
+      'How many leads did we receive?',
+    )
+    const rejectedResponse = await rejectedRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(rejectedResponse.status, 502)
+    assert.equal(rejectedResponse.body.error.code, 'answer_verification_failed')
+    assert.match(rejectedResponse.body.error.message, /lead intake data is unavailable/)
+    assert.equal(providerAudits.at(-1).metadata.outcome, 'answer_verification_failed')
   } finally {
     global.fetch = previousFetch
     if (previousApiKey === undefined) delete process.env.GEMINI_API_KEY
@@ -473,7 +624,7 @@ test('copilot route has fixed tables, server-side key, explicit configuration fa
   assert.match(route, /GEMINI_API_KEY is not configured/)
   assert.doesNotMatch(route, /customer_messages.*select\(['"][^'"]*(name|email|phone|description)/i)
   assert.match(route, /metadata: \{ range, intent: action, outcome,/)
-  assert.match(route, /answerMatchesSnapshot\(answer, data, range\)/)
+  assert.match(route, /verifyAnswerAgainstSnapshot\(answer, data, range/)
   assert.match(route, /unavailableDomain[\s\S]*?provider = 'none'/)
   assert.match(route, /metadataUpdate\.error/)
   assert.match(route, /GEMINI_GENERATE_CONTENT_URL/)

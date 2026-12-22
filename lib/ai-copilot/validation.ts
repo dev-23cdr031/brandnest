@@ -97,33 +97,221 @@ function spelledNumberValue(phrase: string): number | null {
   return total + group
 }
 
-export function answerMatchesSnapshot(answer: string, snapshot: unknown, range: DateRange): boolean {
-  const facts = numericFacts(snapshot)
-  if (range === '7d' || range === '30d' || range === '90d') {
-    facts.add(range.slice(0, -1))
+function parseFormattedNumber(token: string): number {
+  const suffix = token.match(/[kmb]$/i)?.[0].toLowerCase()
+  const multiplier = suffix === 'k' ? 1_000 : suffix === 'm' ? 1_000_000 : suffix === 'b' ? 1_000_000_000 : 1
+  const raw = token.replace(/[$€£₹\s\u00a0\u202f]/g, '').replace(/[kmb]$/i, '')
+  if (/[eE]/.test(raw)) return Number(raw) * multiplier
+
+  const lastSeparator = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'))
+  if (lastSeparator >= 0 && raw.length - lastSeparator - 1 <= 2) {
+    const whole = raw.slice(0, lastSeparator).replace(/[,.]/g, '')
+    const fraction = raw.slice(lastSeparator + 1)
+    return Number(`${whole}.${fraction}`) * multiplier
   }
+  return Number(raw.replace(/[,.]/g, '')) * multiplier
+}
+
+function extractNumericClaims(text: string): { values: number[]; hasOrdinal: boolean } {
+  const values: number[] = []
+  let hasOrdinal = false
+  const tokens = text.match(/(?<![\w.])(?:[$€£₹]\s*)?-?(?:\d{1,3}(?:[,. \u00a0\u202f]\d{2,3})+|\d+)(?:[,.]\d+)?(?:e[+-]?\d+)?[kmb]?(?:st|nd|rd|th)?(?![\w.])/gi) || []
+  for (const token of tokens) {
+    if (/(?:st|nd|rd|th)$/i.test(token)) {
+      hasOrdinal = true
+      continue
+    }
+    values.push(parseFormattedNumber(token))
+  }
+
+  const numberWords = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:and[\s-]+)?(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion))*\b/gi
+  for (const match of text.matchAll(numberWords)) {
+    const value = spelledNumberValue(match[0])
+    if (value !== null) values.push(value)
+  }
+  return { values, hasOrdinal }
+}
+
+function splitAnswerClauses(text: string): string[] {
+  return text
+    .split(/[;!?\n]+|\.(?!\d)/)
+    .flatMap(clause => clause.split(/\s+\b(?:and|whereas|while)\b\s+/i))
+    .flatMap(clause => clause.split(/,\s*(?=(?:amount[_ ](?:due|paid)|total[_ ](?:due|paid)|due[_ ]total)\b)/i))
+}
+
+function paymentMetricMismatch(text: string, snapshot: unknown): boolean {
+  if (!isRecord(snapshot) || !isRecord(snapshot.finance)) return false
+  const clauses = splitAnswerClauses(text)
+  const labeledMetrics: Array<[RegExp, unknown]> = [
+    [/\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b/i, snapshot.finance.totalDue],
+    [/\b(?:amount[_ ]paid|total[_ ]paid)\b/i, snapshot.finance.totalPaid],
+  ]
+  for (const clause of clauses) {
+    for (const [label, expected] of labeledMetrics) {
+      if (!label.test(clause)) continue
+      const claims = extractNumericClaims(clause)
+      if (claims.hasOrdinal) return true
+      if (claims.values.length && typeof expected !== 'number') return true
+      if (typeof expected === 'number' && claims.values.some(value => normalizedNumber(value) !== normalizedNumber(expected))) return true
+    }
+  }
+  return false
+}
+
+export type AnswerVerificationReason =
+  | 'unsupported_date'
+  | 'unsupported_entity_name'
+  | 'invalid_due_period'
+  | 'unsupported_currency'
+  | 'unsupported_order_revenue'
+  | 'unsupported_metric_value'
+  | 'unavailable_aggregate'
+  | 'partial_aggregate_not_disclosed'
+  | 'unsupported_number'
+  | 'wrong_reporting_period'
+  | 'unsupported_reporting_period'
+
+export type AnswerVerificationResult =
+  | { valid: true; reason: null }
+  | { valid: false; reason: AnswerVerificationReason }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function numericScope(snapshot: unknown, question: string): unknown {
+  if (!isRecord(snapshot)) return snapshot
+  const text = question.toLowerCase()
+  if (/\border(?:s)?\b/.test(text)) {
+    const orders = isRecord(snapshot.orders) ? snapshot.orders : null
+    const asksForCount = /\b(?:how many|number of|count|received)\b/.test(text)
+    return { orders: asksForCount ? { count: orders?.count } : snapshot.orders }
+  }
+  if (/\b(?:lead|leads)\b/.test(text) && /\b(?:receiv(?:e|ed)|intake|submission)s?\b/.test(text)) {
+    const leadIntake = isRecord(snapshot.leadIntake) ? snapshot.leadIntake : null
+    return { leadIntake: { count: leadIntake?.count } }
+  }
+  if (/\b(?:crm|clients?)\b/.test(text)) return { crm: snapshot.crm }
+  if (/\b(?:lead|leads)\b/.test(text)) return { leadIntake: snapshot.leadIntake, crm: snapshot.crm }
+  if (/\b(?:payment|payments|amount[_ ]due|amount[_ ]paid|finance|revenue|income|collected)\b/.test(text)) {
+    return { finance: snapshot.finance }
+  }
+  if (/\bprojects?\b/.test(text)) return { projects: snapshot.projects }
+  return snapshot
+}
+
+function monthNumber(value: string): number | null {
+  const months = [
+    'january', 'february', 'march', 'april', 'may', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december',
+  ]
+  const normalized = value.toLowerCase().replace(/\.$/, '')
+  const fullName = months.findIndex(month => month === normalized)
+  if (fullName >= 0) return fullName + 1
+  const shortName = months.findIndex(month => month.slice(0, 3) === normalized)
+  return shortName >= 0 ? shortName + 1 : null
+}
+
+function reportingMonths(snapshot: unknown, range: DateRange): Set<string> {
+  if (!isRecord(snapshot) || typeof snapshot.generatedAt !== 'string' || range === 'all') return new Set()
+  const end = new Date(snapshot.generatedAt)
+  if (!Number.isFinite(end.getTime())) return new Set()
+  const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()))
+  if (range === 'thisMonth') start.setUTCDate(1)
+  else if (range !== 'today') start.setUTCDate(start.getUTCDate() - (Number(range.slice(0, -1)) - 1))
+
+  const months = new Set<string>()
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1))
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1))
+  while (cursor <= last) {
+    months.add(`${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, '0')}`)
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1)
+  }
+  return months
+}
+
+export function verifyAnswerAgainstSnapshot(
+  answer: string,
+  snapshot: unknown,
+  range: DateRange,
+  question = '',
+): AnswerVerificationResult {
+  const facts = numericFacts(numericScope(snapshot, question))
+  const questionText = question.toLowerCase()
+  const answerText = answer.toLowerCase()
+  if (isRecord(snapshot)) {
+    const sources: Array<[string, RegExp, unknown]> = [
+      ['orders', /\border(?:s)?\b/, snapshot.orders],
+      ['lead intake', /\b(?:lead|leads|submissions?)\b/, snapshot.leadIntake],
+      ['CRM', /\b(?:crm|clients?)\b/, snapshot.crm],
+      ['payments', /\b(?:payment|payments|amount[_ ]due|amount[_ ]paid|collected|revenue|income)\b/, snapshot.finance],
+      ['projects', /\bprojects?\b/, snapshot.projects],
+    ]
+    const unavailableDisclosure = /\b(?:unavailable|not available|not verified|no verified|could not be read|not recorded|missing|unknown|unable to verify)\b/
+    const partialDisclosure = /\b(?:partial|incomplete|capped|limited|at least|may not include all)\b/
+    for (const [, pattern, source] of sources) {
+      const isRelevant = pattern.test(questionText) || pattern.test(answerText)
+      if (!isRelevant) continue
+      if (!isRecord(source) || (source.status !== 'verified' && source.status !== 'partial')) {
+        if (unavailableDisclosure.test(answerText)) continue
+        return { valid: false, reason: 'unavailable_aggregate' }
+      }
+      if (source.status === 'partial' && !partialDisclosure.test(answerText)) {
+        return { valid: false, reason: 'partial_aggregate_not_disclosed' }
+      }
+    }
+  }
+
   const dates = new Set<string>()
   const serialized = JSON.stringify(snapshot)
   for (const match of serialized.matchAll(/\b\d{4}-\d{2}-\d{2}(?=T|\b)/g)) dates.add(match[0])
 
   const dateClaims = [...answer.matchAll(/\b\d{4}-\d{2}-\d{2}(?=T|\b)/g)].map(match => match[0])
-  if (dateClaims.some(date => !dates.has(date))) return false
-  if (/\b(?:[Pp]roject|[Ee]mployee|[Ss]taff member|[Tt]eam member)\s+(?:named\s+)?[A-Z][a-z]+|\b(?:assigned to|managed by|owned by|worked with|handled by)\s+[A-Z][a-z]+\s+[A-Z][a-z]+\b/.test(answer)) return false
-  if (/\b(?:amount due|total due|due total)\b[^.!?\n]*(?:selected\s+(?:reporting\s+)?(?:window|period|range)|reporting\s+(?:window|period|range)|this month|today|last|past|previous|during|within)\b/i.test(answer)) return false
-  const withoutDates = answer.replace(/\b\d{4}-\d{2}-\d{2}(?=T|\b)/g, ' ')
-  if (/[€£$₹]\s*\d|\d\s*%|\b(?:USD|CAD|EUR|GBP|INR|dollars?|euros?|pounds?|rupees?)\b|\d\s*(?:hundred|thousand|million|billion)\b/iu.test(withoutDates)) return false
-  const numbers = withoutDates.match(/(?<![\w.])(?:[$€£₹]\s*)?-?(?:\d{1,3}(?:[,\s\u00a0\u202f]\d{3})+|\d+)(?:\.\d+)?(?:e[+-]?\d+)?[kmb]?(?:st|nd|rd|th)?(?![\w.])/gi) || []
-  for (const token of numbers) {
-    if (/(?:st|nd|rd|th)$/i.test(token)) return false
-    const suffix = token.match(/[kmb]$/i)?.[0].toLowerCase()
-    const multiplier = suffix === 'k' ? 1_000 : suffix === 'm' ? 1_000_000 : suffix === 'b' ? 1_000_000_000 : 1
-    const numericValue = Number(token.replace(/[$€£₹,\s\u00a0\u202f]/g, '').replace(/[kmb]$/i, '')) * multiplier
-    if (!Number.isFinite(numericValue) || !facts.has(normalizedNumber(numericValue))) return false
+  if (dateClaims.some(date => !dates.has(date))) return { valid: false, reason: 'unsupported_date' }
+  if (/\b(?:[Pp]roject|[Ee]mployee|[Ss]taff member|[Tt]eam member)\s+(?:named\s+)?[A-Z][a-z]+|\b(?:assigned to|managed by|owned by|worked with|handled by)\s+[A-Z][a-z]+\s+[A-Z][a-z]+\b/.test(answer)) {
+    return { valid: false, reason: 'unsupported_entity_name' }
   }
-  const numberWords = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:and[\s-]+)?(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion))*\b/gi
-  for (const match of withoutDates.matchAll(numberWords)) {
-    const value = spelledNumberValue(match[0])
-    if (value === null || !facts.has(normalizedNumber(value))) return false
+  const duePeriodClaims = splitAnswerClauses(answer).some(clause =>
+    /\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b[^.!?\n]*(?:selected\s+(?:reporting\s+)?(?:window|period|range)|reporting\s+(?:window|period|range)|this month|today|last|past|previous|during|within)\b/i.test(clause))
+  if (duePeriodClaims) {
+    return { valid: false, reason: 'invalid_due_period' }
+  }
+
+  const monthYearPattern = /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(19\d{2}|20\d{2})\b/gi
+  let unsupportedMonthYear = false
+  const expectedMonths = reportingMonths(snapshot, range)
+  const withoutDateContext = answer
+    .replace(/\b\d{4}-\d{2}-\d{2}(?=T|\b)/g, ' ')
+    .replace(monthYearPattern, (claim, month: string, year: string) => {
+      const monthIndex = monthNumber(month)
+      const key = monthIndex ? `${year}-${String(monthIndex).padStart(2, '0')}` : ''
+      if (!expectedMonths.has(key)) unsupportedMonthYear = true
+      return month
+    })
+  if (unsupportedMonthYear) return { valid: false, reason: 'unsupported_date' }
+
+  const rangePhrases: Partial<Record<DateRange, RegExp>> = {
+    '7d': /\b(?:last|past|previous)\s+7\s+(?:calendar\s+)?days?\b|\b7[- ]day\b/gi,
+    '30d': /\b(?:last|past|previous)\s+30\s+(?:calendar\s+)?days?\b|\b30[- ]day\b/gi,
+    '90d': /\b(?:last|past|previous)\s+90\s+(?:calendar\s+)?days?\b|\b90[- ]day\b/gi,
+  }
+  const numericText = (rangePhrases[range]
+    ? withoutDateContext.replace(rangePhrases[range]!, ' ')
+    : withoutDateContext)
+    .replace(/[.!?]+(?=\s|$)/g, ' ')
+  if (/[€£$₹]\s*\d|\d\s*%|\b(?:USD|CAD|EUR|GBP|INR|dollars?|euros?|pounds?|rupees?)\b|\d\s*(?:hundred|thousand|million|billion)\b/iu.test(numericText)) {
+    return { valid: false, reason: 'unsupported_currency' }
+  }
+
+  if (/\borders?\b.{0,80}\b(?:revenue|sales|income)\b|\b(?:revenue|sales|income)\b.{0,80}\b(?:orders?|order prices?)\b/i.test(answer)
+    && !/\borders?\b.{0,60}\b(?:not|never)\b.{0,40}\b(?:revenue|sales|income)\b/i.test(answer)) {
+    return { valid: false, reason: 'unsupported_order_revenue' }
+  }
+
+  if (paymentMetricMismatch(numericText, snapshot)) return { valid: false, reason: 'unsupported_metric_value' }
+  const numericClaims = extractNumericClaims(numericText)
+  if (numericClaims.hasOrdinal || numericClaims.values.some(value => !Number.isFinite(value) || !facts.has(normalizedNumber(value)))) {
+    return { valid: false, reason: 'unsupported_number' }
   }
 
   const timeframeClaims: Array<[RegExp, DateRange]> = [
@@ -134,11 +322,20 @@ export function answerMatchesSnapshot(answer: string, snapshot: unknown, range: 
     [/\b(?:last|past|previous)\s+90\s+(?:calendar\s+)?days?\b/gi, '90d'],
     [/\ball[- ]time\b|\bever\b/gi, 'all'],
   ]
-  const timeframeText = answer.replace(/\b(?:all[- ]time\s+(?:amount due|total due|due total)|(?:amount due|total due|due total)\s+(?:is\s+)?all[- ]time)\b/gi, ' ')
+  const timeframeText = answer.replace(
+    /\ball[- ]time\b[^;.!?\n]{0,80}\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b|\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b[^;.!?\n]{0,80}\ball[- ]time\b/gi,
+    ' ',
+  )
   const claimedRanges = timeframeClaims.flatMap(([pattern, claimedRange]) => [...timeframeText.matchAll(pattern)].map(() => claimedRange))
-  if (claimedRanges.some(claimedRange => claimedRange !== range)) return false
-  if (!claimedRanges.length && /\b(?:this month|month to date|monthly|last|past|previous|this week|this quarter|this year|yesterday|between)\b/i.test(timeframeText)) return false
-  return true
+  if (claimedRanges.some(claimedRange => claimedRange !== range)) return { valid: false, reason: 'wrong_reporting_period' }
+  if (!claimedRanges.length && /\b(?:this month|month to date|monthly|last|past|previous|this week|this quarter|this year|yesterday|between)\b/i.test(timeframeText)) {
+    return { valid: false, reason: 'unsupported_reporting_period' }
+  }
+  return { valid: true, reason: null }
+}
+
+export function answerMatchesSnapshot(answer: string, snapshot: unknown, range: DateRange, question = ''): boolean {
+  return verifyAnswerAgainstSnapshot(answer, snapshot, range, question).valid
 }
 
 export function sanitizeQuestionForProvider(question: string): string {
