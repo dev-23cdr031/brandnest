@@ -17,6 +17,7 @@ import {
   getDisplayName,
   getRoleLabel,
   MESSAGE_BLOCKED_EMAILS,
+  isMessageForUser,
   type AppUser,
   type Message,
   type UserPhoto,
@@ -144,35 +145,42 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
   useEffect(() => {
     let active = true
     const load = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser()
-      if (!user?.email) {
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        if (!user?.email) {
+          if (active) {
+            setMessageError(authError?.message || 'Sign in to use messages.')
+            setLoading(false)
+          }
+          return
+        }
+        const email = user.email.trim().toLowerCase()
+        setCurrentUser({
+          email,
+          id: user.id,
+          name: (user.user_metadata?.full_name as string) || email.split('@')[0] || 'You',
+        })
+
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .or(`sender_email.eq.${email},recipient_email.eq.${email}`)
+          .order('created_at', { ascending: true })
+
         if (active) {
-          setMessageError(authError?.message || 'Sign in to use messages.')
+          if (error) setMessageError(`Could not load messages: ${error.message}`)
+          if (data) setMessages((current) => {
+            const merged = new Map(current.filter(message => isMessageForUser(message, email)).map((message) => [message.id, message]))
+            for (const message of data as Message[]) merged.set(message.id, message)
+            return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
+          })
           setLoading(false)
         }
-        return
-      }
-      const email = user.email.trim().toLowerCase()
-      setCurrentUser({
-        email,
-        id: user.id,
-        name: (user.user_metadata?.full_name as string) || email.split('@')[0] || 'You',
-      })
-
-      const { data, error } = await supabase
-        .from('messages')
-        .select('*')
-        .or(`sender_email.eq.${email},recipient_email.eq.${email}`)
-        .order('created_at', { ascending: true })
-
-      if (active) {
-        if (error) setMessageError(`Could not load messages: ${error.message}`)
-        if (data) setMessages((current) => {
-          const merged = new Map((data as Message[]).map((message) => [message.id, message]))
-          for (const message of current) merged.set(message.id, message)
-          return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
-        })
-        setLoading(false)
+      } catch {
+        if (active) {
+          setMessageError('Could not load messages because the connection failed. Retry by refreshing the page.')
+          setLoading(false)
+        }
       }
     }
     load()
@@ -196,69 +204,75 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
   // Real-time delivery using Supabase Postgres changes
   useEffect(() => {
     if (!currentUser) return
+    const syncMessages = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .or(`sender_email.eq.${currentUser.email},recipient_email.eq.${currentUser.email}`)
+          .order('created_at', { ascending: true })
+        if (error) {
+          setMessageError(`Could not refresh messages: ${error.message}`)
+          return
+        }
+        if (data) {
+          setMessages((current) => {
+            const merged = new Map(current.filter(message => isMessageForUser(message, currentUser.email)).map((message) => [message.id, message]))
+            for (const message of data as Message[]) merged.set(message.id, message)
+            return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
+          })
+        }
+        setMessageError('')
+      } catch {
+        setMessageError('Could not refresh messages because the connection failed. Retrying automatically.')
+      }
+    }
+
     const channel = supabase
       .channel(`messages-${currentUser.id}`)
       .on(
         'postgres_changes',
         {
-          event: 'INSERT',
+          event: '*',
           schema: 'public',
           table: 'messages',
-          filter: `sender_email=eq.${currentUser.email}`,
         },
         (payload) => {
-          const incoming = payload.new as Message
-          if (!incoming?.id) return
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
-          )
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `recipient_email=eq.${currentUser.email}`,
-        },
-        (payload) => {
-          const incoming = payload.new as Message
-          if (!incoming?.id) return
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
-          )
-          // Auto-mark as read if this conversation is open right now
-          if (
-            selectedEmailRef.current &&
-            incoming.sender_email.toLowerCase() === selectedEmailRef.current.toLowerCase()
-          ) {
-            markRead([incoming.id])
+          if (payload.eventType === 'INSERT') {
+            const incoming = payload.new as Message
+            if (!incoming?.id || !isMessageForUser(incoming, currentUser.email)) return
+            setMessages((prev) => prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming])
+            if (
+              incoming.recipient_email.trim().toLowerCase() === currentUser.email
+              && selectedEmailRef.current === incoming.sender_email.trim().toLowerCase()
+            ) {
+              markRead([incoming.id])
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updated = payload.new as Message
+            if (!updated?.id || updated.recipient_email.trim().toLowerCase() !== currentUser.email) return
+            setMessages((prev) => prev.map((m) => m.id === updated.id ? { ...m, read_at: updated.read_at } : m))
           }
         },
       )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `recipient_email=eq.${currentUser.email}`,
-        },
-        (payload) => {
-          const updated = payload.new as Message
-          setMessages((prev) =>
-            prev.map((m) => (m.id === updated.id ? { ...m, read_at: updated.read_at } : m)),
-          )
-        },
-      )
       .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void syncMessages()
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setMessageError('Live messaging disconnected. Refresh the page to reconnect.')
+          setMessageError('Live messaging is reconnecting. Messages will refresh automatically.')
         }
       })
 
+    const refreshTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void syncMessages()
+    }, 10_000)
+    const refreshOnFocus = () => {
+      if (document.visibilityState === 'visible') void syncMessages()
+    }
+    window.addEventListener('focus', refreshOnFocus)
+
     return () => {
+      window.clearInterval(refreshTimer)
+      window.removeEventListener('focus', refreshOnFocus)
       supabase.removeChannel(channel)
     }
   }, [currentUser, markRead])
@@ -372,25 +386,31 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
     if (!currentUser || !selectedEmail || !draft.trim() || sending) return
     setSending(true)
     setSendError('')
-    const { data, error } = await supabase
-      .from('messages')
-      .insert({
-        sender_email: currentUser.email,
-        recipient_email: selectedEmail,
-        body: draft.trim(),
-      })
-      .select()
-      .single()
-    if (error) {
-      setSendError(error.message)
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          sender_email: currentUser.email,
+          recipient_email: selectedEmail,
+          body: draft.trim(),
+        })
+        .select()
+        .single()
+      if (error) {
+        setSendError(`Message could not be sent: ${error.message}`)
+        return
+      }
+      if (!data) {
+        setSendError('The server did not confirm that the message was saved. Please retry.')
+        return
+      }
+      setMessages((prev) => prev.some((m) => m.id === data.id) ? prev : [...prev, data])
+      setDraft('')
+    } catch {
+      setSendError('Message could not be sent because the connection failed. Check your connection and retry.')
+    } finally {
       setSending(false)
-      return
     }
-    if (data) {
-      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]))
-    }
-    setDraft('')
-    setSending(false)
   }
 
   return (

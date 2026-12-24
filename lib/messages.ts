@@ -28,6 +28,12 @@ export type Message = {
   read_at: string | null
 }
 
+export function isMessageForUser(message: Message, email: string): boolean {
+  const normalizedEmail = email.trim().toLowerCase()
+  return message.sender_email.trim().toLowerCase() === normalizedEmail
+    || message.recipient_email.trim().toLowerCase() === normalizedEmail
+}
+
 /**
  * People who should NOT appear in the messaging directory.
  * (They are still part of the team/roles elsewhere — just hidden from chat.)
