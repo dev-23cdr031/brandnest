@@ -119,7 +119,7 @@ export default function InPlantTrainingPage() {
           {[
             { icon: CalendarDays, label: 'Format', value: '14 days' },
             { icon: Laptop, label: 'Attendance', value: 'Online or offline' },
-            { icon: MapPin, label: 'Location preference', value: 'Your preferred city' },
+            { icon: MapPin, label: 'City preference', value: 'Optional' },
           ].map((item) => (
             <article key={item.label} className="flex items-center gap-4 px-2 py-7 md:px-7">
               <item.icon className="h-6 w-6 shrink-0 text-red-700" aria-hidden="true" />
@@ -204,7 +204,7 @@ export default function InPlantTrainingPage() {
               Tell us where to start.
             </h2>
             <p className="mt-5 max-w-md leading-7 text-gray-700">
-              Choose online or offline attendance, your preferred city, and the area you want to explore.
+              Choose online or offline attendance and the area you want to explore. Sharing your preferred city is optional.
               Fields marked with * are required.
             </p>
             <div className="mt-8 border-l-2 border-red-700 pl-5">

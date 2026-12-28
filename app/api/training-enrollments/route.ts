@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       education_area: enrollment.educationArea,
       training_focus: enrollment.trainingFocus,
       attendance_mode: enrollment.mode,
-      preferred_city: enrollment.preferredCity,
+      preferred_city: enrollment.preferredCity || null,
       goals_notes: enrollment.goals,
       status: 'New',
     })
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     referenceId,
     trainingFocus: enrollment.trainingFocus,
     attendanceMode: enrollment.mode,
-    preferredCity: enrollment.preferredCity,
+    preferredCity: enrollment.preferredCity || 'Not specified',
   }
 
   try {

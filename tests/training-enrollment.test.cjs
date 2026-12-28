@@ -45,13 +45,13 @@ test('training enrollment validation accepts supported modes and focuses', () =>
     { email: 'not-an-email' },
     { trainingFocus: 'Cybersecurity' },
     { mode: 'Hybrid' },
-    { preferredCity: '' },
   ]) {
     assert.throws(
       () => validation.validateTrainingEnrollment({ ...valid, ...change }),
       validation.TrainingEnrollmentValidationError,
     )
   }
+  assert.equal(validation.validateTrainingEnrollment({ ...valid, preferredCity: '' }).preferredCity, '')
 })
 
 test('training enrollment migration has constraints and no public insert policy', () => {
@@ -65,6 +65,12 @@ test('training enrollment migration has constraints and no public insert policy'
   assert.match(sql, /enable row level security/)
   assert.match(sql, /revoke all on public\.training_enrollments from public, anon, authenticated/)
   assert.doesNotMatch(sql, /create policy.*training_enrollments/is)
+  const optionalCityMigration = fs.readFileSync(
+    path.join(__dirname, '..', 'supabase', 'migrations', '037_optional_training_preferred_city.sql'),
+    'utf8',
+  )
+  assert.match(optionalCityMigration, /alter column preferred_city drop not null/i)
+  assert.match(optionalCityMigration, /preferred_city is null or char_length\(preferred_city\)/i)
 })
 
 test('training enrollment API stores rows and returns an explicit reference', async () => {
@@ -116,7 +122,7 @@ test('training enrollment API stores rows and returns an explicit reference', as
         educationArea: 'Computer Science',
         trainingFocus: 'Web Development',
         mode: 'Offline',
-        preferredCity: 'Chennai',
+        preferredCity: '',
         goals: '',
       }
     },
@@ -126,6 +132,7 @@ test('training enrollment API stores rows and returns an explicit reference', as
   assert.equal(response.status, 201)
   assert.equal(insertedTable, 'training_enrollments')
   assert.equal(insertedRow.attendance_mode, 'Offline')
+  assert.equal(insertedRow.preferred_city, null)
   assert.deepEqual(response.body, {
     success: true,
     referenceId: 'BN-IPT-12345678',
@@ -150,6 +157,8 @@ test('training confirmation email escapes candidate data and uses the exact foot
   assert.match(html, /Dev Dharrshan · CEO \| Ranjani · CCO \| Priyanka · CAO/)
   assert.match(email.trainingConfirmationText(data), /Dev Dharrshan · CEO \| Ranjani · CCO \| Priyanka · CAO/)
   assert.match(email.trainingConfirmationSubject(), /14-day/)
+  const withoutCity = email.trainingConfirmationText({ ...data, preferredCity: '' })
+  assert.match(withoutCity, /Preferred city: Not specified/)
 })
 
 test('training enrollment email failure preserves saved submission and applicant recipient', async () => {
@@ -336,7 +345,7 @@ test('admin training enrollments API denies anonymous requests and queries newes
           education_area: 'CS',
           training_focus: 'Web Development',
           attendance_mode: 'Online',
-          preferred_city: 'Chennai',
+          preferred_city: null,
           goals_notes: '',
           status: 'New',
         }],
@@ -367,6 +376,7 @@ test('admin training enrollments API denies anonymous requests and queries newes
     ['id', { ascending: false }],
   ])
   assert.equal(allowed.body.applications[0].fullName, 'Priya Kumar')
+  assert.equal(allowed.body.applications[0].preferredCity, null)
 })
 
 test('admin training enrollments API returns a contextual error when loading fails', async () => {

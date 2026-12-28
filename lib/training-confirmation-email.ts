@@ -59,7 +59,7 @@ export function trainingConfirmationHtml(data: TrainingConfirmationEmailData, si
                       ${detailRow('Reference ID', data.referenceId)}
                       ${detailRow('Training focus', data.trainingFocus)}
                       ${detailRow('Attendance mode', data.attendanceMode)}
-                      ${detailRow('Preferred city', data.preferredCity)}
+                      ${detailRow('Preferred city', data.preferredCity || 'Not specified')}
                       ${detailRow('Format', '14 days')}
                       ${detailRow('Fee', '₹350')}
                     </table>
@@ -94,7 +94,7 @@ export function trainingConfirmationText(data: TrainingConfirmationEmailData) {
     `Reference ID: ${data.referenceId}`,
     `Training focus: ${data.trainingFocus}`,
     `Attendance mode: ${data.attendanceMode}`,
-    `Preferred city: ${data.preferredCity}`,
+    `Preferred city: ${data.preferredCity || 'Not specified'}`,
     'Format: 14 days',
     'Fee: ₹350',
     '',

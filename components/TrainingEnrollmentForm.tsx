@@ -229,18 +229,17 @@ export function TrainingEnrollmentForm() {
 
           <div className="sm:col-span-2">
             <label htmlFor="preferredCity" className="text-sm font-bold text-gray-950">
-              Preferred city <span className="text-red-700" aria-hidden="true">*</span>
+              Preferred city <span className="font-normal text-gray-500">(optional)</span>
             </label>
             <input
               id="preferredCity"
               name="preferredCity"
-              required
               maxLength={100}
               autoComplete="address-level2"
               value={form.preferredCity}
               onChange={(event) => update('preferredCity', event.target.value)}
               className={fieldClass}
-              placeholder="City for offline or online coordination"
+              placeholder="Enter a city if you have a preference"
             />
           </div>
 

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
       educationArea: row.education_area,
       trainingFocus: row.training_focus,
       attendanceMode: row.attendance_mode,
-      preferredCity: row.preferred_city,
+      preferredCity: typeof row.preferred_city === 'string' ? row.preferred_city : null,
       goalsNotes: row.goals_notes,
       status: row.status,
     }))

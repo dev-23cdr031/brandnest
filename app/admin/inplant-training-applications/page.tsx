@@ -23,7 +23,7 @@ type Application = {
   educationArea: string
   trainingFocus: string
   attendanceMode: string
-  preferredCity: string
+  preferredCity: string | null
   goalsNotes: string
   status: string
 }
@@ -234,7 +234,7 @@ export default function InPlantTrainingApplicationsPage() {
                       <td className="px-5 py-4"><p className="font-semibold">{application.fullName}</p><p className="mt-1 break-all text-sm text-white/50">{application.email}</p><p className="mt-1 text-xs text-white/45">{application.phone}</p></td>
                       <td className="max-w-[220px] px-5 py-4"><p className="text-sm text-white/75">{application.collegeInstitute}</p><p className="mt-1 text-xs text-white/45">{application.educationArea}</p></td>
                       <td className="px-5 py-4 text-sm text-white/75">{application.trainingFocus}</td>
-                      <td className="px-5 py-4"><p className="text-sm text-white/75">{application.attendanceMode}</p><p className="mt-1 text-xs text-white/45">{application.preferredCity}</p></td>
+                      <td className="px-5 py-4"><p className="text-sm text-white/75">{application.attendanceMode}</p><p className="mt-1 text-xs text-white/45">{application.preferredCity || 'City not provided'}</p></td>
                       <td className="max-w-[260px] px-5 py-4 text-sm leading-5 text-white/60">{application.goalsNotes || '—'}</td>
                       <td className="px-5 py-4 text-sm text-white/65">{displayDate(application.submittedAt)}</td>
                       <td className="px-5 py-4"><span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${application.status === 'New' ? 'border-red-400/25 bg-red-500/10 text-red-200' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>{application.status}</span></td>
@@ -255,7 +255,7 @@ export default function InPlantTrainingApplicationsPage() {
                     <div><dt className="text-white/40">Submitted</dt><dd className="mt-1 text-white/70">{displayDate(application.submittedAt)}</dd></div>
                     <div className="col-span-2"><dt className="text-white/40">Institute / education</dt><dd className="mt-1 text-white/70">{application.collegeInstitute} · {application.educationArea}</dd></div>
                     <div><dt className="text-white/40">Focus</dt><dd className="mt-1 text-white/70">{application.trainingFocus}</dd></div>
-                    <div><dt className="text-white/40">Mode / city</dt><dd className="mt-1 text-white/70">{application.attendanceMode} · {application.preferredCity}</dd></div>
+                    <div><dt className="text-white/40">Mode / city</dt><dd className="mt-1 text-white/70">{application.attendanceMode} · {application.preferredCity || 'City not provided'}</dd></div>
                     <div className="col-span-2"><dt className="text-white/40">Notes</dt><dd className="mt-1 whitespace-pre-wrap text-white/70">{application.goalsNotes || '—'}</dd></div>
                   </dl>
                 </article>

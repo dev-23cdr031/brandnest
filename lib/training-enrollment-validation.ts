@@ -56,11 +56,10 @@ export function validateTrainingEnrollment(body: unknown): TrainingEnrollmentInp
     !college ||
     !educationArea ||
     !TRAINING_FOCUS_OPTIONS.includes(trainingFocus as (typeof TRAINING_FOCUS_OPTIONS)[number]) ||
-    !TRAINING_MODE_OPTIONS.includes(mode as (typeof TRAINING_MODE_OPTIONS)[number]) ||
-    !preferredCity
+    !TRAINING_MODE_OPTIONS.includes(mode as (typeof TRAINING_MODE_OPTIONS)[number])
   ) {
     throw new TrainingEnrollmentValidationError(
-      'Please provide valid contact, education, focus, mode, and preferred city details.',
+      'Please provide valid contact, education, focus, and attendance mode details.',
     )
   }
 
