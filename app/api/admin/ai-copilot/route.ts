@@ -96,6 +96,50 @@ function verificationFailureMessage(
   return `A figure in the answer did not match the verified ${sources} aggregates for ${rangeLabel}. Please retry.`
 }
 
+function formatAggregateCount(label: string, source: { status: string }, count: number | null, range: DateRange) {
+  if (source.status === 'unavailable' || count === null) return `${label} is unavailable for ${dateRangeLabel(range)}.`
+  const qualifier = source.status === 'partial' ? 'At least ' : ''
+  const coverage = source.status === 'partial' ? ' Coverage is partial.' : ''
+  return `${label}: ${qualifier}${count.toLocaleString('en-US')}.${coverage}`
+}
+
+function formatStatusCounts(statuses: Record<string, number>) {
+  return Object.entries(statuses)
+    .filter(([, count]) => Number.isFinite(count))
+    .map(([status, count]) => `${status}: ${count.toLocaleString('en-US')}`)
+    .join(', ')
+}
+
+function buildVerifiedFallback(action: AiAction, data: CopilotData, range: DateRange) {
+  const paymentData = data.finance.status === 'unavailable'
+    ? 'Recorded project payment data is unavailable.'
+    : [
+        `Recorded project payments: amount_due is ${data.finance.totalDue === null ? 'unavailable' : `${data.finance.totalDue.toLocaleString('en-US', { maximumFractionDigits: 2 })} all-time`}`,
+        `amount_paid is ${data.finance.totalPaid === null ? 'unavailable' : `${data.finance.totalPaid.toLocaleString('en-US', { maximumFractionDigits: 2 })} for ${dateRangeLabel(range)}`}`,
+        'Currency is not recorded; these figures are not company revenue.',
+        data.finance.status === 'partial' ? 'Payment coverage is partial.' : '',
+      ].filter(Boolean).join('; ') + '.'
+  const leadData = formatAggregateCount('Lead intake submissions', data.leadIntake, data.leadIntake.count, range)
+  const crmData = formatAggregateCount('Separate CRM records', data.crm, data.crm.recordCount, range)
+  const orderData = formatAggregateCount('Orders', data.orders, data.orders.count, range)
+  const projectStatuses = data.projects.status === 'unavailable'
+    ? 'Current project status counts are unavailable.'
+    : `Current project status counts (not historical): ${formatStatusCounts(data.projects.statuses) || 'none recorded'}.`
+
+  if (action === 'finance') return `${paymentData} Reporting window: ${dateRangeLabel(range)}.`
+  if (action === 'leads') return `${leadData} ${crmData} CRM records are separate and are not linked to lead submissions.`
+  if (action === 'projects') return projectStatuses
+  return [
+    `Verified operational overview for ${dateRangeLabel(range)}.`,
+    leadData,
+    crmData,
+    orderData,
+    projectStatuses,
+    paymentData.replace(/\.$/, ''),
+    'Attendance, employee task/performance, expenses, report submission tracking, lead follow-up/conversion, deadlines, and team/department performance are unavailable in verified records.',
+  ].join(' ')
+}
+
 class AuditWriteError extends Error {
   constructor(readonly conversationId: string | null) {
     super('AUDIT_WRITE_FAILED')
@@ -310,7 +354,7 @@ export async function POST(request: NextRequest) {
     const unavailableDomain = question ? unavailableQuestionDomain(question, priorTopics) : null
 
     const apiKey = process.env.GEMINI_API_KEY?.trim()
-    if (!unavailableDomain && !apiKey) {
+    if (!unavailableDomain && action !== 'projects' && !apiKey) {
       await recordAudit(actor.id, action, range, 'configuration_unavailable', conversationId)
       return json({
         error: { code: 'ai_unavailable', message: 'AI is unavailable: GEMINI_API_KEY is not configured on the server.' },
@@ -344,11 +388,36 @@ export async function POST(request: NextRequest) {
 
     let answer = ''
     let provider = 'gemini'
+    let verificationFallbackReason: string | null = null
     if (unavailableDomain) {
       provider = 'none'
       const reason = data.unavailable.find(item => item.domain === unavailableDomain)?.reason
         || 'The verified schema does not contain the requested tracking data.'
       answer = `${unavailableDomain} is unavailable: ${reason}`
+    } else if (action === 'projects') {
+      answer = buildVerifiedFallback(action, data, range)
+      const verification = verifyAnswerAgainstSnapshot(answer, data, range, question || actionLabels[action])
+      if (!verification.valid) {
+        console.warn('[ai-copilot] project aggregate verification failed', {
+          action,
+          range,
+          aggregateAvailability: availability,
+          reason: verification.reason,
+        })
+        await recordAudit(actor.id, action, range, 'answer_verification_failed', conversationIdForWrite, {
+          providerErrorCategory: verification.reason,
+        })
+        return json({
+          error: {
+            code: 'answer_verification_failed',
+            message: verificationFailureMessage(verification.reason, question || actionLabels[action], availability, range),
+            retryable: true,
+          },
+          conversationId: conversationIdForWrite,
+        }, 502)
+      }
+      provider = 'verified_aggregate'
+      console.info('[ai-copilot] returned verified project status aggregate', { action, range })
     } else {
       const system = [
         'You are Brandnest AI, an internal operations copilot.',
@@ -372,7 +441,7 @@ export async function POST(request: NextRequest) {
               systemInstruction: { parts: [{ text: system }] },
               contents: [{
                 role: 'user',
-                parts: [{ text: buildProviderPrompt(question || actionLabels[action], action, data, priorTopics) }],
+                parts: [{ text: buildProviderPrompt(question || actionLabels[action], action, data, priorTopics, range) }],
               }],
               generationConfig: { temperature: 0.2, maxOutputTokens: 700 },
             }),
@@ -471,15 +540,35 @@ export async function POST(request: NextRequest) {
           aggregateAvailability: availability,
           reason: verification.reason,
         })
-        await recordAudit(actor.id, action, range, 'answer_verification_failed', conversationIdForWrite)
-        return json({
-          error: {
-            code: 'answer_verification_failed',
-            message: verificationFailureMessage(verification.reason, question || actionLabels[action], availability, range),
-            retryable: true,
-          },
-          conversationId: conversationIdForWrite,
-        }, 502)
+        const fallback = buildVerifiedFallback(action, data, range)
+        const fallbackVerification = verifyAnswerAgainstSnapshot(fallback, data, range, question || actionLabels[action])
+        if (!fallbackVerification.valid) {
+          console.warn('[ai-copilot] verified fallback failed validation', {
+            action,
+            range,
+            aggregateAvailability: availability,
+            reason: fallbackVerification.reason,
+          })
+          await recordAudit(actor.id, action, range, 'answer_verification_failed', conversationIdForWrite, {
+            providerErrorCategory: fallbackVerification.reason,
+          })
+          return json({
+            error: {
+              code: 'answer_verification_failed',
+              message: verificationFailureMessage(fallbackVerification.reason, question || actionLabels[action], availability, range),
+              retryable: true,
+            },
+            conversationId: conversationIdForWrite,
+          }, 502)
+        }
+        answer = fallback
+        provider = 'verified_fallback'
+        verificationFallbackReason = verification.reason
+        console.info('[ai-copilot] returned verified aggregate fallback', {
+          action,
+          range,
+          originalFailure: verification.reason,
+        })
       }
     }
 
@@ -520,7 +609,10 @@ export async function POST(request: NextRequest) {
       }, 503)
     }
 
-    await recordAudit(actor.id, action, range, 'success', conversationIdForWrite, { provider })
+    await recordAudit(actor.id, action, range, 'success', conversationIdForWrite, {
+      provider,
+      ...(verificationFallbackReason ? { verificationFallbackReason } : {}),
+    })
     return json({ answer, conversationId: conversationIdForWrite, data })
   } catch (error) {
     return serverError(error)

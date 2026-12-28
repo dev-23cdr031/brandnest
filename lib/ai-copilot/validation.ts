@@ -53,7 +53,7 @@ export function unavailableQuestionDomain(message: string, priorTopics: AiAction
   if (/\b(?:team|department)\b.{0,60}\bperformance\b|\bperformance\b.{0,60}\b(?:team|department)\b/.test(text)) return 'Team and department performance'
   if (/\b(?:employee|staff|team member)s?\b.{0,80}\b(?:tasks?|performance|performers?)\b|\b(?:tasks?|performance|performers?)\b.{0,80}\b(?:employee|staff|team member)s?\b|\bwho\b.{0,80}\b(?:tasks?|performance|performers?)\b/.test(text)) return 'Employee tasks and performance'
   if (/\b(?:employee|staff|team member)s?\b.{0,60}\bname\b|\bname(?:s)?\s+of\s+(?:the\s+)?(?:employees?|staff|team members?)\b|\b(?:who|which)\b.{0,80}\b(?:employees?|staff|team members?)\b|\b(?:list|show)\b.{0,30}\b(?:employees?|staff|team members?)\b/.test(text)) return 'Employee and project names'
-  if (/\bproject(?:s)?\b.{0,60}\bname\b|\bname(?:s)?\s+of\s+(?:the\s+)?projects?\b|\b(?:who|which|what)\b.{0,80}\bprojects?\b|\b(?:list|show)\b.{0,30}\bprojects?\b/.test(text)) return 'Employee and project names'
+  if (/\bproject(?:s)?\b.{0,60}\bname\b|\bname(?:s)?\s+of\s+(?:the\s+)?projects?\b|\b(?:who|which|what)\b.{0,80}\bprojects?\b|\b(?:list|show)(?:\s+me)?(?:\s+(?:all|the|current|my|our|active|completed|available)){0,3}\s+projects?\b(?!\s+(?:status|count|counts)\b)/.test(text)) return 'Employee and project names'
   if (priorTopics.at(-1) === 'projects' && message.length <= 60 && /^(?:and\s+)?(?:which|what)\s+(?:ones?|ones?\s+are\s+those|are\s+they|are\s+those)(?:\s+.+)?[?.!]*$/i.test(message.trim())) return 'Employee and project names'
   return null
 }
@@ -230,6 +230,20 @@ function reportingMonths(snapshot: unknown, range: DateRange): Set<string> {
   return months
 }
 
+function containsUnsupportedEntityName(answer: string): boolean {
+  const categoryLabels = new Set([
+    'activity', 'assignments', 'count', 'counts', 'data', 'deadlines', 'delays',
+    'details', 'information', 'leads', 'metrics', 'names', 'orders', 'overview',
+    'payments', 'performance', 'progress', 'records', 'report', 'reports',
+    'status', 'statuses', 'summary', 'tasks', 'updates',
+  ])
+  const entityLabels = /\b(?:Project|Employee|Staff member|Team member)\s+(?:named\s+)?([A-Z][a-z]+)\b/g
+  for (const match of answer.matchAll(entityLabels)) {
+    if (!categoryLabels.has(match[1].toLowerCase())) return true
+  }
+  return /\b(?:assigned to|managed by|owned by|worked with|handled by)\s+[A-Z][a-z]+\s+[A-Z][a-z]+\b/.test(answer)
+}
+
 export function verifyAnswerAgainstSnapshot(
   answer: string,
   snapshot: unknown,
@@ -268,7 +282,7 @@ export function verifyAnswerAgainstSnapshot(
 
   const dateClaims = [...answer.matchAll(/\b\d{4}-\d{2}-\d{2}(?=T|\b)/g)].map(match => match[0])
   if (dateClaims.some(date => !dates.has(date))) return { valid: false, reason: 'unsupported_date' }
-  if (/\b(?:[Pp]roject|[Ee]mployee|[Ss]taff member|[Tt]eam member)\s+(?:named\s+)?[A-Z][a-z]+|\b(?:assigned to|managed by|owned by|worked with|handled by)\s+[A-Z][a-z]+\s+[A-Z][a-z]+\b/.test(answer)) {
+  if (containsUnsupportedEntityName(answer)) {
     return { valid: false, reason: 'unsupported_entity_name' }
   }
   const duePeriodClaims = splitAnswerClauses(answer).some(clause =>
@@ -295,10 +309,10 @@ export function verifyAnswerAgainstSnapshot(
     '30d': /\b(?:last|past|previous)\s+30\s+(?:calendar\s+)?days?\b|\b30[- ]day\b/gi,
     '90d': /\b(?:last|past|previous)\s+90\s+(?:calendar\s+)?days?\b|\b90[- ]day\b/gi,
   }
-  const numericText = (rangePhrases[range]
+  const paymentText = rangePhrases[range]
     ? withoutDateContext.replace(rangePhrases[range]!, ' ')
-    : withoutDateContext)
-    .replace(/[.!?]+(?=\s|$)/g, ' ')
+    : withoutDateContext
+  const numericText = paymentText.replace(/[.!?]+(?=\s|$)/g, ' ')
   if (/[€£$₹]\s*\d|\d\s*%|\b(?:USD|CAD|EUR|GBP|INR|dollars?|euros?|pounds?|rupees?)\b|\d\s*(?:hundred|thousand|million|billion)\b/iu.test(numericText)) {
     return { valid: false, reason: 'unsupported_currency' }
   }
@@ -308,7 +322,7 @@ export function verifyAnswerAgainstSnapshot(
     return { valid: false, reason: 'unsupported_order_revenue' }
   }
 
-  if (paymentMetricMismatch(numericText, snapshot)) return { valid: false, reason: 'unsupported_metric_value' }
+  if (paymentMetricMismatch(paymentText, snapshot)) return { valid: false, reason: 'unsupported_metric_value' }
   const numericClaims = extractNumericClaims(numericText)
   if (numericClaims.hasOrdinal || numericClaims.values.some(value => !Number.isFinite(value) || !facts.has(normalizedNumber(value)))) {
     return { valid: false, reason: 'unsupported_number' }
@@ -322,10 +336,12 @@ export function verifyAnswerAgainstSnapshot(
     [/\b(?:last|past|previous)\s+90\s+(?:calendar\s+)?days?\b/gi, '90d'],
     [/\ball[- ]time\b|\bever\b/gi, 'all'],
   ]
-  const timeframeText = answer.replace(
+  const timeframeText = answer
+    .replace(/\bas of today\b/gi, ' ')
+    .replace(
     /\ball[- ]time\b[^;.!?\n]{0,80}\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b|\b(?:amount[_ ]due|total[_ ]due|due[_ ]total)\b[^;.!?\n]{0,80}\ball[- ]time\b/gi,
     ' ',
-  )
+    )
   const claimedRanges = timeframeClaims.flatMap(([pattern, claimedRange]) => [...timeframeText.matchAll(pattern)].map(() => claimedRange))
   if (claimedRanges.some(claimedRange => claimedRange !== range)) return { valid: false, reason: 'wrong_reporting_period' }
   if (!claimedRanges.length && /\b(?:this month|month to date|monthly|last|past|previous|this week|this quarter|this year|yesterday|between)\b/i.test(timeframeText)) {
@@ -356,7 +372,25 @@ export function fixedActionPrompt(action: AiAction): string {
   return prompts[action]
 }
 
-export function buildProviderPrompt(question: string, action: AiAction, data: unknown, priorTopics: AiAction[] = []): string {
+function reportingWindowInstruction(range: DateRange): string {
+  const descriptions: Record<DateRange, string> = {
+    today: 'today (UTC)',
+    thisMonth: 'this month to date (UTC)',
+    '7d': 'the last 7 calendar days, including today (UTC)',
+    '30d': 'the last 30 calendar days, including today (UTC)',
+    '90d': 'the last 90 calendar days, including today (UTC)',
+    all: 'all available records, with no date restriction',
+  }
+  return `Selected reporting window: ${descriptions[range]}. Do not describe this as a different period (for example, do not say "this month" for a rolling-days window). Any period statement must match this exact selected window.`
+}
+
+export function buildProviderPrompt(
+  question: string,
+  action: AiAction,
+  data: unknown,
+  priorTopics: AiAction[] = [],
+  range: DateRange = '30d',
+): string {
   const topicLabels: Record<AiAction, string> = {
     overview: 'Operational overview',
     finance: 'Recorded project payments',
@@ -366,6 +400,7 @@ export function buildProviderPrompt(question: string, action: AiAction, data: un
   }
   return [
     `Sanitized current question: ${sanitizeQuestionForProvider(question)}`,
+    reportingWindowInstruction(range),
     `Fixed action: ${fixedActionPrompt(action)}`,
     ...(priorTopics.length ? [`Prior topics (fixed categories only): ${priorTopics.map(topic => topicLabels[topic]).join(', ')}`] : []),
     `Aggregate data:\n${JSON.stringify(data)}`,

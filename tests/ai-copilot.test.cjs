@@ -49,6 +49,8 @@ test('action validation only accepts fixed intents and date ranges', () => {
   assert.equal(validation.unavailableQuestionDomain('List employee tasks and performance'), 'Employee tasks and performance')
   assert.equal(validation.unavailableQuestionDomain('How is lead follow-up going?'), 'Lead follow-up and conversion')
   assert.equal(validation.unavailableQuestionDomain('Who are the project names?'), 'Employee and project names')
+  assert.equal(validation.unavailableQuestionDomain('Show me the projects'), 'Employee and project names')
+  assert.equal(validation.unavailableQuestionDomain('Show project status counts'), null)
   assert.equal(validation.unavailableQuestionDomain('What are the expenses?'), 'Expenses')
   assert.equal(validation.unavailableQuestionDomain('How much did we spend this month?'), 'Expenses')
   assert.equal(validation.unavailableQuestionDomain('Who is absent today?'), 'Attendance')
@@ -91,6 +93,7 @@ test('answer numeric claims and reporting windows must match the supplied snapsh
   assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 7 days.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('There were 3 leads in the last 30 calendar days, compared with 3 last 7 days.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('As of 2026-12-22, there were 3 leads.', snapshot, '30d'), true)
+  assert.equal(validation.answerMatchesSnapshot('As of today, there were 3 leads over the last 30 days.', snapshot, '30d'), true)
   assert.equal(validation.answerMatchesSnapshot('As of 2026-12-21, there were 3 leads.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('Project Apollo has 3 items.', snapshot, '30d'), false)
   assert.equal(validation.answerMatchesSnapshot('There are three leads.', snapshot, '30d'), true)
@@ -132,6 +135,18 @@ test('answer verification scopes metrics, accepts selected-period dates, and rej
     'thisMonth',
     'How many orders have we received?',
   ), true)
+  assert.equal(validation.answerMatchesSnapshot(
+    'The Project Status overview shows 4 records. Employee Performance data is unavailable.',
+    snapshot,
+    'thisMonth',
+    overviewQuestion,
+  ), true)
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'Project Apollo has 4 records.',
+    snapshot,
+    'thisMonth',
+    overviewQuestion,
+  ).reason, 'unsupported_entity_name')
   assert.equal(validation.verifyAnswerAgainstSnapshot(
     'There were 3 orders.',
     snapshot,
@@ -204,6 +219,18 @@ test('answer verification scopes metrics, accepts selected-period dates, and rej
     '30d',
     'Give me an overview for the last 30 days.',
   ).reason, 'unsupported_reporting_period')
+  assert.equal(validation.verifyAnswerAgainstSnapshot(
+    'This month, there were 7 orders.',
+    snapshot,
+    '30d',
+    overviewQuestion,
+  ).reason, 'wrong_reporting_period')
+  assert.equal(validation.answerMatchesSnapshot(
+    'There were 7 orders in the last 30 days, as of today.',
+    snapshot,
+    '30d',
+    overviewQuestion,
+  ), true)
 
   const missingOrders = { ...snapshot, orders: { status: 'unavailable', count: null, statuses: {} } }
   assert.equal(validation.answerMatchesSnapshot(
@@ -243,15 +270,26 @@ test('provider prompt includes the sanitized current question and only the suppl
     'finance',
     { finance: { totalPaid: 12, currency: 'unknown' } },
     ['finance'],
+    'today',
   )
   assert.match(prompt, /Sanitized current question: Email \[redacted email\] or call \[redacted phone\] about collected payments today since 2026-12-22/)
+  assert.match(prompt, /Selected reporting window: today \(UTC\)/)
   assert.match(prompt, /Fixed action: Explain only the recorded project payment aggregates/)
   assert.match(prompt, /"totalPaid":12/)
   assert.match(prompt, /Prior topics \(fixed categories only\): Recorded project payments/)
   assert.doesNotMatch(prompt, /alex@example\.com|415\) 555-0132/)
+  const rollingWindowPrompt = validation.buildProviderPrompt(
+    'Give me a verified operational overview',
+    'overview',
+    { range: '30d', orders: { count: 7 } },
+    [],
+    '30d',
+  )
+  assert.match(rollingWindowPrompt, /Selected reporting window: the last 30 calendar days, including today \(UTC\)/)
+  assert.match(rollingWindowPrompt, /do not say "this month" for a rolling-days window/)
 
   const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'admin', 'ai-copilot', 'route.ts'), 'utf8')
-  assert.match(route, /parts:\s*\[\{ text: buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics\) \}\]/)
+  assert.match(route, /parts:\s*\[\{ text: buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics, range\) \}\]/)
   assert.match(route, /range = inferTimeframe\(question \|\| ''\) \|\| range/)
   assert.match(route, /\.select\('content'\)[\s\S]*?\.eq\('role', 'user'\)/)
   assert.doesNotMatch(route, /\.eq\('role', 'assistant'\)/)
@@ -308,7 +346,7 @@ test('audit failures are surfaced and supplied conversations are owner-checked b
 
 test('unavailable-domain questions bypass Gemini, save chat history, and surface metadata update errors', async () => {
   const validation = loadTs('lib/ai-copilot/validation.ts')
-  const makeRoute = (metadataFails, writes, audits, message = 'What is the attendance rate?', previousMessages = [], conversationId = null) => loadTs('app/api/admin/ai-copilot/route.ts', {
+  const makeRoute = (metadataFails, writes, audits, message = 'What is the attendance rate?', previousMessages = [], conversationId = null, dataSnapshot = null, requestedAction = null) => loadTs('app/api/admin/ai-copilot/route.ts', {
     'next/server': {},
     '@/lib/corporate-mail/server': {
       allowRequest: async () => true,
@@ -316,7 +354,7 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
       InputError: class InputError extends Error {},
       isObject: value => Boolean(value && typeof value === 'object' && !Array.isArray(value)),
       json: (body, status = 200) => ({ body, status }),
-      readJson: async () => ({ message, ...(conversationId ? { conversationId } : {}) }),
+      readJson: async () => ({ message, ...(requestedAction ? { action: requestedAction } : {}), ...(conversationId ? { conversationId } : {}) }),
       requireAdmin: async () => ({ id: 'user-1' }),
       sameOrigin: () => true,
     },
@@ -352,7 +390,7 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
       },
     },
     '@/lib/ai-copilot/analytics': {
-      getCopilotData: async range => ({
+      getCopilotData: async range => dataSnapshot || ({
         range, generatedAt: '2026-12-22T11:00:00.000Z',
         finance: { status: 'unavailable' }, leadIntake: { status: 'unavailable' },
         crm: { status: 'unavailable' }, projects: { status: 'unavailable' }, orders: { status: 'unavailable' },
@@ -383,6 +421,40 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
     assert.match(response.body.answer, /No verified attendance ledger/)
     assert.deepEqual(writes.map(item => item.role), ['user', 'assistant'])
     assert.equal(audits[0].metadata.provider, 'none')
+    assert.equal(fetchCalls, 0)
+
+    const projectStatusSnapshot = {
+      range: '30d',
+      generatedAt: '2026-12-24T12:00:00.000Z',
+      finance: { status: 'unavailable' },
+      leadIntake: { status: 'unavailable' },
+      crm: { status: 'unavailable' },
+      projects: {
+        status: 'verified',
+        count: 3,
+        statuses: { Active: 2, Completed: 1 },
+        note: 'Current status counts; due_day is not used for deadlines',
+      },
+      orders: { status: 'unavailable' },
+      unavailable: [],
+    }
+    const projectWrites = []
+    const projectAudits = []
+    const projectRoute = makeRoute(
+      false,
+      projectWrites,
+      projectAudits,
+      'Show project status counts',
+      [],
+      null,
+      projectStatusSnapshot,
+      'projects',
+    )
+    const projectResponse = await projectRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(projectResponse.status, 200)
+    assert.match(projectResponse.body.answer, /Current project status counts \(not historical\): Active: 2, Completed: 1/)
+    assert.doesNotMatch(projectResponse.body.answer, /names? is unavailable/i)
+    assert.equal(projectAudits.at(-1).metadata.provider, 'verified_aggregate')
     assert.equal(fetchCalls, 0)
 
     for (const [message, domain] of [
@@ -459,17 +531,61 @@ test('unavailable-domain questions bypass Gemini, save chat history, and surface
     global.fetch = async () => new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: 'There were 999 leads received.' }] } }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const rejectedWrites = []
     const rejectedRoute = makeRoute(
       false,
-      [],
+      rejectedWrites,
       providerAudits,
       'How many leads did we receive?',
     )
     const rejectedResponse = await rejectedRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
-    assert.equal(rejectedResponse.status, 502)
-    assert.equal(rejectedResponse.body.error.code, 'answer_verification_failed')
-    assert.match(rejectedResponse.body.error.message, /lead intake data is unavailable/)
-    assert.equal(providerAudits.at(-1).metadata.outcome, 'answer_verification_failed')
+    assert.equal(rejectedResponse.status, 200)
+    assert.match(rejectedResponse.body.answer, /lead intake submissions is unavailable/i)
+    assert.doesNotMatch(rejectedResponse.body.answer, /999/)
+    assert.deepEqual(rejectedWrites.map(item => item.role), ['user', 'assistant'])
+    assert.equal(rejectedWrites.at(-1).content, rejectedResponse.body.answer)
+    assert.equal(providerAudits.at(-1).metadata.outcome, 'success')
+    assert.equal(providerAudits.at(-1).metadata.provider, 'verified_fallback')
+    assert.equal(providerAudits.at(-1).metadata.verificationFallbackReason, 'unavailable_aggregate')
+
+    global.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'This month, we received 4 orders.' }] } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const verifiedSnapshot = {
+      range: '30d',
+      generatedAt: '2026-12-24T12:00:00.000Z',
+      finance: {
+        status: 'verified', totalDue: 250, totalPaid: 50, records: 2,
+        duePeriod: 'all_time', paidPeriod: '30d', currency: 'unknown',
+        malformedDueRows: 0, malformedPaidRows: 0, statusPeriod: 'all_time', statuses: {},
+      },
+      leadIntake: { status: 'verified', count: 3, contact: 2, wizard: 1, other: 0 },
+      crm: { status: 'verified', recordCount: 2, statuses: {}, note: 'Separate CRM records; not linked to lead submissions' },
+      projects: { status: 'verified', count: 1, statuses: { Active: 1 }, note: 'Current status counts; due_day is not used for deadlines' },
+      orders: { status: 'verified', count: 4, statuses: { New: 4 }, note: 'Order counts only; order prices and statuses are not revenue' },
+      unavailable: [],
+    }
+    const periodWrites = []
+    const periodAudits = []
+    const periodRoute = makeRoute(
+      false,
+      periodWrites,
+      periodAudits,
+      'Give me a verified operational overview',
+      [],
+      null,
+      verifiedSnapshot,
+    )
+    const periodResponse = await periodRoute.POST({ url: 'https://brandnest.test/api/admin/ai-copilot' })
+    assert.equal(periodResponse.status, 200)
+    assert.match(periodResponse.body.answer, /Verified operational overview for the last 30 days/)
+    assert.doesNotMatch(periodResponse.body.answer, /This month/)
+    assert.match(periodResponse.body.answer, /Lead intake submissions: 3/)
+    assert.match(periodResponse.body.answer, /Orders: 4/)
+    assert.match(periodResponse.body.answer, /amount_due is 250 all-time/)
+    assert.match(periodResponse.body.answer, /amount_paid is 50 for the last 30 days/)
+    assert.equal(periodAudits.at(-1).metadata.provider, 'verified_fallback')
+    assert.equal(periodAudits.at(-1).metadata.verificationFallbackReason, 'wrong_reporting_period')
   } finally {
     global.fetch = previousFetch
     if (previousApiKey === undefined) delete process.env.GEMINI_API_KEY
@@ -630,7 +746,7 @@ test('copilot route has fixed tables, server-side key, explicit configuration fa
   assert.match(route, /GEMINI_GENERATE_CONTENT_URL/)
   assert.match(route, /providerErrorCategory: failure\.category/)
   assert.match(route, /Gemini provider request failed/)
-  assert.match(route, /buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics\)/)
+  assert.match(route, /buildProviderPrompt\(question \|\| actionLabels\[action\], action, data, priorTopics, range\)/)
   assert.doesNotMatch(route, /metadata:\s*\{[^}]*prompt/i)
   assert.match(route, /requireAdmin\(request\)/)
   assert.match(route, /requestAllowed\(actor\.id, request, 'ai-copilot'/)
