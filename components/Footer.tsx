@@ -24,7 +24,7 @@ const fundingPartners = [
 export function Footer() {
   const footerLinks = {
     Services: ['Web Design', 'Development', 'Branding', 'Strategy'],
-    Company: ['About Us', 'Team', 'Hackathon Winners', 'In-Plant Training', 'Contact'],
+    Company: ['About Us', 'Team', 'Hackathon Winners', 'In-Plant Training', 'Internship', 'Contact'],
     Legal: ['Privacy Policy', 'Terms of Service', 'Cookie Policy'],
   }
 
@@ -69,6 +69,8 @@ export function Footer() {
                                 ? '/hackathon-winners'
                                 : category === 'Company' && link === 'In-Plant Training'
                                   ? '/inplant-training'
+                                : category === 'Company' && link === 'Internship'
+                                  ? '/internship'
                                 : category === 'Company' && link === 'Contact'
                                   ? '/#contact'
                                   : '#'

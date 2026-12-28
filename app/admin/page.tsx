@@ -1522,6 +1522,13 @@ export default function AdminPage() {
                 In-Plant Training Applications
               </Link>
               <Link
+                href="/admin/internship-applications"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
+              >
+                <ClipboardList className="h-4 w-4 text-red-400" />
+                Internship Applications
+              </Link>
+              <Link
                 href="/admin/employees"
                 className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
