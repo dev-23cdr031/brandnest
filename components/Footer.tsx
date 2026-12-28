@@ -151,7 +151,7 @@ export function Footer() {
               <Mail className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-gray-400 text-sm">Email</p>
-                <a href="mailto:devdharrshan421@gmail.com" className="text-white font-medium transition hover:text-red-300">devdharrshan421@gmail.com</a>
+                <a href="mailto:info@brandnest.in" className="text-white font-medium transition hover:text-red-300">info@brandnest.in</a>
               </div>
             </div>
           </div>
