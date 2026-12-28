@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { ArrowDown, ArrowRight, BadgeCheck, BrainCircuit, Code2, FileText, Megaphone, ScrollText, Smartphone } from 'lucide-react'
 import { Footer } from '@/components/Footer'
 import { InternshipApplicationForm } from '@/components/InternshipApplicationForm'
@@ -23,6 +24,24 @@ export default function InternshipPage() {
       <section className="relative overflow-hidden border-b border-gray-300">
         <div className="absolute inset-0 bg-[linear-gradient(135deg,#f7f3ec_0%,#f7f3ec_62%,#eaded1_62%,#eaded1_100%)]" aria-hidden="true" />
         <div className="absolute right-[7%] top-10 hidden h-32 w-32 rounded-full border border-red-700/20 lg:block" aria-hidden="true" />
+        <div className="absolute left-0 top-0 z-20 w-full px-5 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+          <div className="mx-auto max-w-7xl">
+            <Link
+              href="/"
+              aria-label="Brandnest home"
+              className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"
+            >
+              <Image
+                src="/brandnest-logo.png"
+                alt=""
+                width={44}
+                height={44}
+                priority
+                className="h-11 w-11 rounded-full object-cover shadow-sm"
+              />
+            </Link>
+          </div>
+        </div>
         <div className="relative mx-auto grid min-h-[680px] max-w-7xl items-center gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-24">
           <div className="relative z-10 max-w-3xl motion-safe:animate-[slideInLeft_0.7s_ease-out]">
             <p className="flex items-center gap-3 text-xs font-black uppercase tracking-[0.24em] text-red-700">

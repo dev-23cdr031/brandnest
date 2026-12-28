@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   ArrowDown,
   ArrowRight,
@@ -50,6 +51,24 @@ export default function InPlantTrainingPage() {
         <div className="absolute inset-0" aria-hidden="true">
           <div className="absolute -left-28 top-20 h-72 w-72 rounded-full bg-[#efdfd1]/70 blur-3xl" />
           <div className="absolute right-[-12rem] top-[-10rem] h-[32rem] w-[32rem] rounded-full border-[74px] border-[#ead8c7]/60" />
+        </div>
+        <div className="absolute left-0 top-0 z-20 w-full px-5 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+          <div className="mx-auto max-w-7xl">
+            <Link
+              href="/"
+              aria-label="Brandnest home"
+              className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"
+            >
+              <Image
+                src="/brandnest-logo.png"
+                alt=""
+                width={44}
+                height={44}
+                priority
+                className="h-11 w-11 rounded-full object-cover shadow-sm"
+              />
+            </Link>
+          </div>
         </div>
         <div className="relative mx-auto grid min-h-[680px] max-w-7xl items-center gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-[1.12fr_0.88fr] lg:px-8 lg:py-24">
           <div className="relative z-10 max-w-3xl motion-safe:animate-[slideInLeft_0.7s_ease-out]">
