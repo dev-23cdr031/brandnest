@@ -1522,6 +1522,13 @@ export default function AdminPage() {
                 In-Plant Training Applications
               </Link>
               <Link
+                href="/admin/hall-of-fame"
+                className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
+              >
+                <Trophy className="h-4 w-4 text-amber-300" />
+                Hall of Fame
+              </Link>
+              <Link
                 href="/admin/internship-applications"
                 className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/8 hover:text-white"
               >
