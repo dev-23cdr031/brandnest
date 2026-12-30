@@ -41,12 +41,12 @@ export default function HallOfFamePage() {
             <p className="mt-1 text-sm text-white/65">A record of exceptional work at Brandnest.</p>
           </div>
           <Link
-            href="/admin"
-            aria-label="Back to Dashboard"
+            href="/services"
+            aria-label="Back to Services"
             className="inline-flex items-center gap-2 border border-amber-100/20 bg-black/20 px-3 py-2 text-sm font-semibold text-white/80 transition-colors hover:border-amber-300/45 hover:bg-amber-100/[0.05] hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Dashboard</span>
+            <span>Back to Services</span>
           </Link>
         </div>
 
