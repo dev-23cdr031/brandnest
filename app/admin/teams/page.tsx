@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import { WeekPointsBadge } from '@/components/dashboard'
 
@@ -29,6 +29,7 @@ type Member = {
   name: string
   points: number
   isTeamLead?: boolean
+  isViceCaptain?: boolean
   onBreak?: boolean
   breakReturnDays?: number
   breakReturnDate?: string
@@ -51,12 +52,13 @@ const initialTeams: Team[] = [
     color: 'red',
     weeksWins: 4,
     members: [
-      { id: 't1m1', name: 'Ranjith', points: 0 },
-      { id: 't1m2', name: 'Manju Shri', points: 0 },
-      { id: 't1m3', name: 'Gokul Shankar', points: 0 },
-      { id: 't1m4', name: 'Priyanka', points: 0, isTeamLead: true },
-      { id: 't1m5', name: 'Rhea', points: 0 },
-      { id: 't1m6', name: 'Ridhesha', points: 0 },
+      { id: 't1m1', name: 'Ranjith', points: 0, isTeamLead: true },
+      { id: 't1m2', name: 'Hariharan', points: 0, isViceCaptain: true },
+      { id: 't1m3', name: 'Supriyashri', points: 0 },
+      { id: 't1m4', name: 'Vibhushan', points: 0 },
+      { id: 't1m5', name: 'Priyadharshini', points: 0 },
+      { id: 't1m6', name: 'Roshini', points: 0 },
+      { id: 't1m7', name: 'Rutraesh', points: 0 },
     ],
   },
   {
@@ -65,13 +67,14 @@ const initialTeams: Team[] = [
     color: 'blue',
     weeksWins: 1,
     members: [
-      { id: 't2m1', name: 'Prakalya', points: 0 },
-      { id: 't2m2', name: 'Roshini', points: 0, onBreak: true, breakDuration: '1 month', breakReturnDate: '2026-09-30T00:00:00' },
-      { id: 't2m3', name: 'Dhavanithi', points: 0, onBreak: true, breakDuration: '2 months', breakReturnDate: '2026-11-13T00:00:00' },
-      { id: 't2m5', name: 'gokulavarshini', points: 0 },
-      { id: 't2m6', name: 'Devv Sharann', points: 0 },
-      { id: 't2m7', name: 'Keerthi', points: 0 },
-      { id: 't2m8', name: 'Ranjani', points: 0, isTeamLead: true },
+      { id: 't2m1', name: 'Rhea', points: 0, isTeamLead: true },
+      { id: 't2m2', name: 'Varshaa', points: 0, isViceCaptain: true },
+      { id: 't2m3', name: 'Sajjan', points: 0 },
+      { id: 't2m4', name: 'Gokul Shankar', points: 0 },
+      { id: 't2m5', name: 'Devv Sharan', points: 0 },
+      { id: 't2m6', name: 'Sanjaya', points: 0 },
+      { id: 't2m7', name: 'Divya J', points: 0 },
+      { id: 't2m8', name: 'Dhanusha', points: 0 },
     ],
   },
 ]
@@ -163,7 +166,7 @@ export default function AdminTeamsPage() {
             weeksWins: t.name === 'Team 1' ? 4 : t.name === 'Team 2' ? 1 : (t.weeksWins ?? 0),
           }
         })
-        setTeams(mergeTeamOneDefaults(merged))
+        setTeams(mergeOfficialTeamRoster(merged))
       }
       setLoading(false)
     }
@@ -234,7 +237,7 @@ export default function AdminTeamsPage() {
       .channel('teams-points-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => {
         supabase.from('teams').select('*').then(({ data, error }) => {
-          if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+          if (!error && data && data.length > 0) setTeams(mergeOfficialTeamRoster(data as Team[]))
         })
       })
       .subscribe()
@@ -426,7 +429,12 @@ export default function AdminTeamsPage() {
                               {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                               {member.isTeamLead && (
                                 <span className={`ml-2 inline-flex items-center gap-1 rounded-full ${accentBg} ${accentText} px-2 py-0.5 text-xs font-bold`}>
-                                  Team Lead
+                                  Captain
+                                </span>
+                              )}
+                              {member.isViceCaptain && (
+                                <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold text-white/75">
+                                  Vice-Captain
                                 </span>
                               )}
                               {member.onBreak && (

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints } from '@/lib/weekly-points'
 import {
   BadgeCheck,
@@ -65,7 +65,7 @@ type Team = {
   id: string
   name: string
   color: string
-  members: { id: string; name: string; points: number; isTeamLead?: boolean }[]
+  members: { id: string; name: string; points: number; isTeamLead?: boolean; isViceCaptain?: boolean }[]
   weeklyPoints?: { weekKey: string; points: Record<string, number> }
 }
 
@@ -154,7 +154,7 @@ export default function DeveloperDashboard() {
   const loadTeams = async () => {
     const { data, error } = await supabase.from('teams').select('*')
     if (!error && data && data.length > 0) {
-      setTeams(mergeTeamOneDefaults(data as Team[]))
+      setTeams(mergeOfficialTeamRoster(data as Team[]))
     }
   }
 
@@ -192,7 +192,7 @@ export default function DeveloperDashboard() {
   useEffect(() => {
     const refresh = () => {
       supabase.from('teams').select('*').then(({ data, error }) => {
-        if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+        if (!error && data && data.length > 0) setTeams(mergeOfficialTeamRoster(data as Team[]))
       })
     }
     const channel = supabase
@@ -252,7 +252,7 @@ export default function DeveloperDashboard() {
     { id: 'projects', label: 'Projects', icon: Briefcase },
     { id: 'earnings', label: 'Earnings', icon: Wallet },
     { id: 'teams', label: 'Team Points', icon: Trophy },
-    { id: 'totalPoints', label: 'Total Points', icon: Medal },
+    { id: 'totalPoints', label: 'Season 1 Total Points', icon: Medal },
     { id: 'messages', label: 'Messages', icon: MessageCircle },
   ] as const
 
@@ -478,7 +478,12 @@ export default function DeveloperDashboard() {
                                     {member.isTeamLead && (
                                       <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.65rem] font-bold text-amber-300">
                                         <Crown className="inline h-3 w-3" />
-                                        Team Lead
+                                        Captain
+                                      </span>
+                                    )}
+                                    {member.isViceCaptain && (
+                                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.65rem] font-bold text-white/75">
+                                        Vice-Captain
                                       </span>
                                     )}
                                   </p>
@@ -487,7 +492,11 @@ export default function DeveloperDashboard() {
                               </div>
                               {member.isTeamLead ? (
                                 <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                                  Team Lead
+                                  Captain
+                                </span>
+                              ) : member.isViceCaptain ? (
+                                <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-xs font-bold text-white/75">
+                                  Vice-Captain
                                 </span>
                               ) : isTop ? (
                                 <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-300">

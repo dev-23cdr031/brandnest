@@ -1,34 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Crown, Loader2, Medal } from 'lucide-react'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
+import { recoveredSeason1Standings, type Season1Standing } from '@/lib/season1-total-points'
 import { supabase } from '@/lib/supabase'
-
-type Member = {
-  id: string
-  name: string
-  points: number
-  isTeamLead?: boolean
-}
-
-type Team = {
-  id: string
-  name: string
-  members: Member[]
-}
 
 type TotalPointsTableProps = {
   editable?: boolean
 }
 
-type Row = {
-  id: string
-  name: string
-  points: number
-  isTeamLead?: boolean
-  teamId: string
-  teamName: string
+type Row = Season1Standing & {
   isTeam1: boolean
 }
 
@@ -38,61 +20,65 @@ type Row = {
  * read-only view.
  */
 export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
-  const [teams, setTeams] = useState<Team[]>([])
+  const [rows, setRows] = useState<Season1Standing[]>(recoveredSeason1Standings)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    const { data, error } = await supabase.from('teams').select('*')
-    if (!error && data && data.length > 0) setTeams(data as Team[])
-    setLoading(false)
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      const { data, error: loadError } = await supabase
+        .from('season1_total_points')
+        .select('id,name,team_name,points')
+
+      if (!active) return
+      if (loadError || !data || data.length === 0) {
+        setRows(recoveredSeason1Standings)
+        setError('Saved Season 1 standings are unavailable. Showing the recovered snapshot; missing scores are marked —.')
+      } else {
+        setRows(data.map((row: { id: string; name: string; team_name: 'Team 1' | 'Team 2'; points: number | null }) => ({
+          id: row.id,
+          name: row.name,
+          teamName: row.team_name,
+          points: row.points,
+        })))
+      }
+      setLoading(false)
+    }
+
+    void load()
+    return () => {
+      active = false
+    }
   }, [])
 
-  useEffect(() => {
-    load()
-  }, [load])
-
-  // Always render Team 1 first, Team 2 second (DB row order is not guaranteed)
-  const sortedTeams = [...teams].sort(
-    (a, b) =>
-      Number(b.id === 'team1' || b.name.toLowerCase().includes('1')) -
-        Number(a.id === 'team1' || a.name.toLowerCase().includes('1')) ||
-      a.id.localeCompare(b.id),
-  )
-
-  const rows: Row[] = sortedTeams
-    .flatMap((team) => {
-      const isTeam1 = team.id === 'team1' || team.name.toLowerCase().includes('1')
-      return team.members.map((m) => ({
-        id: m.id || m.name,
-        name: m.name,
-        points: m.points,
-        isTeamLead: m.isTeamLead,
-        teamId: team.id,
-        teamName: team.name,
-        isTeam1,
-      }))
+  const rankedRows: Row[] = [...rows]
+    .sort((a, b) => {
+      if (a.points === null) return b.points === null ? a.name.localeCompare(b.name) : 1
+      if (b.points === null) return -1
+      return b.points - a.points
     })
-    .sort((a, b) => b.points - a.points)
+    .map((row) => ({ ...row, isTeam1: row.teamName === 'Team 1' }))
 
-  const team1Total = rows.filter((r) => r.isTeam1).reduce((sum, r) => sum + r.points, 0)
-  const team2Total = rows.filter((r) => !r.isTeam1).reduce((sum, r) => sum + r.points, 0)
+  let nextRank = 0
+  const rowsWithRanks = rankedRows.map((row) => ({
+    row,
+    rank: row.points === null ? null : ++nextRank,
+  }))
+
+  const team1Total = rows.filter((r) => r.teamName === 'Team 1').reduce((sum, r) => sum + (r.points ?? 0), 0)
+  const team2Total = rows.filter((r) => r.teamName === 'Team 2').reduce((sum, r) => sum + (r.points ?? 0), 0)
   const totalPoints = team1Total + team2Total
 
-  const updatePoints = (teamId: string, memberId: string, delta: number) => {
-    setTeams((prev) =>
-      prev.map((team) => {
-        if (team.id !== teamId) return team
-        return {
-          ...team,
-          members: team.members.map((m) =>
-            (m.id || m.name) === memberId ? { ...m, points: Math.max(0, m.points + delta) } : m,
-          ),
-        }
-      }),
+  const updatePoints = (memberId: string, delta: number) => {
+    setRows((current) =>
+      current.map((member) =>
+        member.id === memberId
+          ? { ...member, points: Math.max(0, (member.points ?? 0) + delta) }
+          : member,
+      ),
     )
   }
 
@@ -100,13 +86,18 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
     setSaving(true)
     setMessage('')
     setError('')
-    const results = await Promise.all(
-      sortedTeams.map((team) => supabase.from('teams').update({ members: team.members }).eq('id', team.id)),
+    const { error: saveError } = await supabase.from('season1_total_points').upsert(
+      rows.map(({ id, name, teamName, points }) => ({
+        id,
+        name,
+        team_name: teamName,
+        points,
+      })),
+      { onConflict: 'id' },
     )
-    const saveError = results.find((r) => r.error)?.error
     setSaving(false)
     if (saveError) setError(`Failed to save points: ${saveError.message}`)
-    else setMessage('Points saved!')
+    else setMessage('Season 1 points saved!')
   }
 
   return (
@@ -114,7 +105,7 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Medal className="h-5 w-5 text-amber-400" />
-          <h2 className="text-xl font-black text-white">Total Points</h2>
+          <h2 className="text-xl font-black text-white">Season 1 Total Points</h2>
         </div>
         {editable && (
           <button
@@ -135,17 +126,20 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
       {error && (
         <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>
       )}
+      {!loading && (
+        <p className="text-sm text-white/50">Scores marked — could not be recovered and are excluded from the totals.</p>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] py-20 text-white/60">
           <Loader2 className="mr-2 h-5 w-5 animate-spin text-red-400" />
           Loading teams...
         </div>
-      ) : rows.length === 0 ? (
+      ) : rowsWithRanks.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] py-20 text-center">
           <Medal className="mx-auto h-10 w-10 text-white/30" />
           <p className="mt-4 text-lg font-semibold text-white/70">No team data yet</p>
-          <p className="mt-1 text-sm text-white/45">Total points will appear here once teams are added.</p>
+          <p className="mt-1 text-sm text-white/45">Season 1 total points will appear here once teams are added.</p>
         </div>
       ) : (
         <>
@@ -156,7 +150,7 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
               <p className="mt-1 text-2xl font-black text-red-400">{team1Total}</p>
             </div>
             <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-300/80">Total Points</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-300/80">Season 1 Total Points</p>
               <p className="mt-1 text-2xl font-black text-amber-300">{totalPoints}</p>
             </div>
             <div className="rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-center">
@@ -179,14 +173,14 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {rows.map((row, index) => {
-                    const isTop = index === 0 && row.points > 0
+                  {rowsWithRanks.map(({ row, rank }) => {
+                        const isTop = rank === 1 && row.points !== null && row.points > 0
                     const accentText = row.isTeam1 ? 'text-red-400' : 'text-blue-400'
                     const accentBg = row.isTeam1 ? 'bg-red-500/10' : 'bg-blue-500/10'
                     const accentBorder = row.isTeam1 ? 'border-red-500/30' : 'border-blue-500/30'
                     return (
                       <tr
-                        key={`${row.teamId}-${row.id}-${index}`}
+                            key={row.id}
                         className={isTop ? 'bg-amber-500/[0.06]' : 'transition hover:bg-white/[0.03]'}
                       >
                         <td className="px-4 py-3">
@@ -195,7 +189,7 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
                               isTop ? 'bg-amber-500/20 text-amber-300' : 'bg-white/10 text-white/60'
                             }`}
                           >
-                            {index + 1}
+                            {rank ?? '—'}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -206,13 +200,6 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
                                 {row.name}
                                 {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                               </p>
-                              {row.isTeamLead && (
-                                <span
-                                  className={`mt-0.5 inline-flex items-center gap-1 rounded-full ${accentBg} ${accentText} px-2 py-0.5 text-[0.65rem] font-bold`}
-                                >
-                                  Team Lead
-                                </span>
-                              )}
                             </div>
                           </div>
                         </td>
@@ -223,13 +210,13 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
                             {row.teamName}
                           </span>
                         </td>
-                        <td className={`px-4 py-3 text-right text-lg font-black ${accentText}`}>{row.points}</td>
+                        <td className={`px-4 py-3 text-right text-lg font-black ${accentText}`}>{row.points ?? '—'}</td>
                         {editable && (
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={() => updatePoints(row.teamId, row.id, -1)}
+                                onClick={() => updatePoints(row.id, -1)}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-white/70 transition hover:bg-white/10"
                                 aria-label={`Decrease ${row.name} points`}
                               >
@@ -237,7 +224,7 @@ export function TotalPointsTable({ editable = false }: TotalPointsTableProps) {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => updatePoints(row.teamId, row.id, 1)}
+                                onClick={() => updatePoints(row.id, 1)}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20"
                                 aria-label={`Increase ${row.name} points`}
                               >

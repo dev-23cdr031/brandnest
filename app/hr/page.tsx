@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import {
   Banknote,
@@ -85,6 +85,7 @@ type TeamMember = {
   name: string
   points: number
   isTeamLead?: boolean
+  isViceCaptain?: boolean
 }
 
 type Team = {
@@ -253,7 +254,7 @@ export default function HRPage() {
     if (!interviewsRes.error && interviewsRes.data) setInterviews(interviewsRes.data as Interview[])
     if (!candidatesRes.error && candidatesRes.data) setCandidates(candidatesRes.data as Candidate[])
     if (!earningsRes.error && earningsRes.data) setEarnings(earningsRes.data as Earning[])
-    if (!teamsRes.error && teamsRes.data && teamsRes.data.length > 0) setTeams(mergeTeamOneDefaults(teamsRes.data as Team[]))
+    if (!teamsRes.error && teamsRes.data && teamsRes.data.length > 0) setTeams(mergeOfficialTeamRoster(teamsRes.data as Team[]))
     if (!applicationsRes.error && applicationsRes.data) setApplications(applicationsRes.data as JobApplication[])
     setLoading(false)
   }
@@ -291,7 +292,7 @@ export default function HRPage() {
         if (!interviewsRes.error && interviewsRes.data) setInterviews(interviewsRes.data as Interview[])
         if (!candidatesRes.error && candidatesRes.data) setCandidates(candidatesRes.data as Candidate[])
         if (!earningsRes.error && earningsRes.data) setEarnings(earningsRes.data as Earning[])
-        if (!teamsRes.error && teamsRes.data && teamsRes.data.length > 0) setTeams(mergeTeamOneDefaults(teamsRes.data as Team[]))
+        if (!teamsRes.error && teamsRes.data && teamsRes.data.length > 0) setTeams(mergeOfficialTeamRoster(teamsRes.data as Team[]))
         if (!applicationsRes.error && applicationsRes.data) setApplications(applicationsRes.data as JobApplication[])
         setLoading(false)
       }
@@ -488,7 +489,7 @@ export default function HRPage() {
   useEffect(() => {
     const refresh = () => {
       supabase.from('teams').select('*').then(({ data, error }) => {
-        if (!error && data && data.length > 0) setTeams(mergeTeamOneDefaults(data as Team[]))
+        if (!error && data && data.length > 0) setTeams(mergeOfficialTeamRoster(data as Team[]))
       })
     }
     const channel = supabase
@@ -543,7 +544,7 @@ export default function HRPage() {
         { id: 'applications', label: 'Applications', icon: ClipboardList },
         { id: 'earnings', label: 'Amount Earned', icon: Banknote },
         { id: 'teams', label: 'Team Points', icon: Trophy },
-        { id: 'totalPoints', label: 'Total Points', icon: Medal },
+        { id: 'totalPoints', label: 'Season 1 Total Points', icon: Medal },
         { id: 'messages', label: 'Messages', icon: MessageCircle },
       ] as const)
     : ([
@@ -551,7 +552,7 @@ export default function HRPage() {
         { id: 'applications', label: 'Applications', icon: ClipboardList },
         { id: 'earnings', label: 'Amount Earned', icon: Banknote },
         { id: 'teams', label: 'Team Points', icon: Trophy },
-        { id: 'totalPoints', label: 'Total Points', icon: Medal },
+        { id: 'totalPoints', label: 'Season 1 Total Points', icon: Medal },
         { id: 'messages', label: 'Messages', icon: MessageCircle },
       ] as const)
 
@@ -1465,7 +1466,12 @@ export default function HRPage() {
                                     {member.isTeamLead && (
                                       <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.65rem] font-bold text-amber-300">
                                         <Crown className="inline h-3 w-3" />
-                                        Team Lead
+                                        Captain
+                                      </span>
+                                    )}
+                                    {member.isViceCaptain && (
+                                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[0.65rem] font-bold text-white/75">
+                                        Vice-Captain
                                       </span>
                                     )}
                                   </p>

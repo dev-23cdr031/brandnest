@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeTeamOneDefaults } from '@/lib/team-points'
+import { mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -209,6 +209,7 @@ type TeamMember = {
   name: string
   points: number
   isTeamLead?: boolean
+  isViceCaptain?: boolean
   onBreak?: boolean
   breakReturnDate?: string
   breakDuration?: string
@@ -225,8 +226,8 @@ type Team = {
 
 // Fall back to default week wins if the value is missing in the DB, and
 // defensively remove any duplicate members (by name) so lists can never render twice
-const mergeTeamDefaults = (data: Team[]): Team[] =>
-  data.map((t) => {
+const mergeTeamDefaults = (data: Team[]): Team[] => {
+  const normalizedTeams = data.map((t) => {
     const seenNames = new Set<string>()
     const seenIds = new Set<string>()
     const members = (t.members || []).filter((m) => {
@@ -242,10 +243,12 @@ const mergeTeamDefaults = (data: Team[]): Team[] =>
     })
     return {
       ...t,
-      members: mergeTeamOneDefaults([{ ...t, members }])[0].members,
+      members,
       weeksWins: t.name === 'Team 1' ? 4 : t.name === 'Team 2' ? 1 : (t.weeksWins ?? 0),
     }
   })
+  return mergeOfficialTeamRoster(normalizedTeams)
+}
 
 // Live countdown for members on break
 function BreakCountdown({ member }: { member: TeamMember }) {
@@ -1423,7 +1426,7 @@ export default function AdminPage() {
     { id: 'applications', label: 'Applications', icon: ClipboardList, color: 'text-orange-400', active: 'bg-orange-600' },
     { id: 'customerMessages', label: 'Customer Messages', icon: Mail, color: 'text-sky-400', active: 'bg-sky-600' },
     { id: 'teams', label: 'Team Points', icon: Trophy, color: 'text-amber-400', active: 'bg-amber-600' },
-    { id: 'totalPoints', label: 'Total Points', icon: Medal, color: 'text-yellow-400', active: 'bg-yellow-600' },
+    { id: 'totalPoints', label: 'Season 1 Total Points', icon: Medal, color: 'text-yellow-400', active: 'bg-yellow-600' },
     { id: 'messages', label: 'Messages', icon: MessageCircle, color: 'text-pink-400', active: 'bg-pink-600' },
   ] as const
 
@@ -1436,7 +1439,7 @@ export default function AdminPage() {
             <Image src="/brandnest-logo.png" alt="Brandnest logo" width={44} height={44} className="h-9 w-9 shrink-0 rounded-full object-cover shadow-[0_0_30px_rgba(220,38,38,0.35)] sm:h-11 sm:w-11" />
             <div className="min-w-0">
               <p className="truncate text-[0.6rem] font-semibold uppercase tracking-[0.25em] text-red-400 sm:text-[0.65rem] sm:tracking-[0.3em]">Brandnest Admin</p>
-              <h1 className="truncate text-base font-black leading-tight text-white sm:text-xl">Full Stack Admin Dashboard</h1>
+              <h1 className="truncate text-base font-black leading-tight text-white sm:text-xl">Admin Dashboard</h1>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
@@ -1737,7 +1740,7 @@ export default function AdminPage() {
                       </div>
                       <div>
                         <p className="text-3xl font-black text-white">{totalPoints}</p>
-                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Total Team Points</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Season 1 Total Points</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -3831,7 +3834,12 @@ export default function AdminPage() {
                                     {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                                     {member.isTeamLead && (
                                       <span className={`ml-2 inline-flex items-center gap-1 rounded-full ${accentBg} ${accentText} px-2 py-0.5 text-xs font-bold`}>
-                                        Team Lead
+                                        Captain
+                                      </span>
+                                    )}
+                                    {member.isViceCaptain && (
+                                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold text-white/75">
+                                        Vice-Captain
                                       </span>
                                     )}
                                     {member.onBreak && member.breakDuration && (

@@ -42,11 +42,11 @@ export default function HallOfFamePage() {
           </div>
           <Link
             href="/services"
-            aria-label="Back to Services"
+            aria-label="Back"
             className="inline-flex items-center gap-2 border border-amber-100/20 bg-black/20 px-3 py-2 text-sm font-semibold text-white/80 transition-colors hover:border-amber-300/45 hover:bg-amber-100/[0.05] hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Services</span>
+            <span>Back</span>
           </Link>
         </div>
 
