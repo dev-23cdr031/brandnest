@@ -73,7 +73,7 @@ export default function HallOfFamePage() {
 
               <div className="mb-4 flex items-center gap-3 text-amber-100/80">
                 <span className="h-px w-8 bg-amber-300/50" aria-hidden="true" />
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em]">The season’s honoree</p>
+                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-amber-100">The season’s honoree</p>
               </div>
               <h2
                 id="winner-name"

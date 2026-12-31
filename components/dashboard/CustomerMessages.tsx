@@ -99,8 +99,8 @@ export function CustomerMessages() {
                   <p className="mt-1 break-all text-sm text-white/85">{message.email}</p>
                 </div>
                 <div className="text-sm text-white/75 sm:text-right">
-                  <p>{new Date(message.created_at).toLocaleString('en-IN')}</p>
-                  <p>{message.source === 'wizard' ? 'Project wizard' : 'Contact form'}</p>
+                  <p className="text-white/90">{new Date(message.created_at).toLocaleString('en-IN')}</p>
+                  <p className="text-white/90">{message.source === 'wizard' ? 'Project wizard' : 'Contact form'}</p>
                 </div>
               </div>
               <dl className="mt-5 grid gap-3 text-sm text-white/85 sm:grid-cols-2">

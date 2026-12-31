@@ -226,8 +226,8 @@ export default function LoginUsersPage() {
           {metricCards.map(({ label, value, icon: Icon, tone }) => (
             <article key={label} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.035] px-5 py-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">{label}</p>
-                <p className="mt-2 text-3xl font-bold tabular-nums">{loading ? '—' : value}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">{label}</p>
+                <p className="mt-2 text-3xl font-bold tabular-nums text-white">{loading ? '—' : value}</p>
               </div>
               <Icon className={`h-5 w-5 ${tone}`} aria-hidden="true" />
             </article>
@@ -238,16 +238,16 @@ export default function LoginUsersPage() {
           <div className="flex flex-col gap-3 border-b border-white/10 p-4 lg:flex-row lg:items-center lg:justify-between">
             <label className="relative block w-full lg:max-w-sm">
               <span className="sr-only">Search users</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search name, email or phone"
-                className="h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-10 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-red-400/70"
+                className="h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-10 pr-3 text-sm text-white outline-none placeholder:text-white/55 focus:border-red-400/70"
               />
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="flex items-center gap-2 text-xs font-semibold text-white/50">
+              <label className="flex items-center gap-2 text-xs font-semibold text-white/70">
                 <span>Login</span>
                 <select
                   value={loginFilter}
@@ -259,7 +259,7 @@ export default function LoginUsersPage() {
                   <option value="never">Never logged in</option>
                 </select>
               </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-white/50">
+              <label className="flex items-center gap-2 text-xs font-semibold text-white/70">
                 <span>Status</span>
                 <select
                   value={verificationFilter}
@@ -275,7 +275,7 @@ export default function LoginUsersPage() {
           </div>
 
           {loading ? (
-            <div className="flex min-h-72 items-center justify-center text-sm text-white/55">
+            <div className="flex min-h-72 items-center justify-center text-sm text-white/65">
               <Loader2 className="mr-2 h-5 w-5 animate-spin text-red-400" />
               Loading accounts…
             </div>
@@ -290,10 +290,10 @@ export default function LoginUsersPage() {
           ) : filteredUsers.length === 0 ? (
             <div className="flex min-h-72 flex-col items-center justify-center px-4 text-center">
               <Users className="h-8 w-8 text-white/25" />
-              <p className="mt-3 font-semibold">
+              <p className="mt-3 font-semibold text-white">
                 {users.length === 0 ? 'No registered login users' : 'No users match the current filters'}
               </p>
-              <p className="mt-1 text-sm text-white/45">
+              <p className="mt-1 text-sm text-white/65">
                 {users.length === 0 ? 'New customer accounts will appear here.' : 'Clear or change the search and filters.'}
               </p>
             </div>
@@ -302,7 +302,7 @@ export default function LoginUsersPage() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[760px] border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-white/10 text-[0.68rem] uppercase tracking-[0.12em] text-white/40">
+                    <tr className="border-b border-white/10 text-[0.68rem] uppercase tracking-[0.12em] text-white/70">
                       <th className="px-5 py-3 font-bold">User</th>
                       <th className="px-5 py-3 font-bold">Phone</th>
                       <th className="px-5 py-3 font-bold">Registered</th>
@@ -315,15 +315,15 @@ export default function LoginUsersPage() {
                       <tr key={user.id} className="border-b border-white/[0.07] last:border-0 hover:bg-white/[0.025]">
                         <td className="px-5 py-4">
                           <p className="font-semibold text-white">{user.name}</p>
-                          <p className="mt-1 text-sm text-white/50">{user.email || 'No email'}</p>
+                          <p className="mt-1 text-sm text-white/65">{user.email || 'No email'}</p>
                         </td>
-                        <td className="px-5 py-4 text-sm text-white/65">{user.phone || '—'}</td>
-                        <td className="px-5 py-4 text-sm text-white/65">{formatDate(user.createdAt)}</td>
-                        <td className={`px-5 py-4 text-sm ${user.lastLoginAt ? 'text-white/65' : 'text-amber-200/80'}`}>
+                        <td className="px-5 py-4 text-sm text-white/75">{user.phone || '—'}</td>
+                        <td className="px-5 py-4 text-sm text-white/75">{formatDate(user.createdAt)}</td>
+                        <td className={`px-5 py-4 text-sm ${user.lastLoginAt ? 'text-white/75' : 'text-amber-200/80'}`}>
                           {formatDate(user.lastLoginAt)}
                         </td>
                         <td className="px-5 py-4">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${user.verified ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${user.verified ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300' : 'border-white/10 bg-white/[0.04] text-white/70'}`}>
                             {user.verified && <CheckCircle2 className="h-3.5 w-3.5" />}
                             {user.verified ? 'Verified' : 'Unverified'}
                           </span>
@@ -339,17 +339,17 @@ export default function LoginUsersPage() {
                   <article key={user.id} className="p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-semibold">{user.name}</p>
-                        <p className="mt-1 break-all text-sm text-white/50">{user.email || 'No email'}</p>
+                        <p className="font-semibold text-white">{user.name}</p>
+                        <p className="mt-1 break-all text-sm text-white/65">{user.email || 'No email'}</p>
                       </div>
-                      <span className={`shrink-0 rounded-full border px-2 py-1 text-[0.68rem] font-semibold ${user.verified ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
+                      <span className={`shrink-0 rounded-full border px-2 py-1 text-[0.68rem] font-semibold ${user.verified ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300' : 'border-white/10 bg-white/[0.04] text-white/70'}`}>
                         {user.verified ? 'Verified' : 'Unverified'}
                       </span>
                     </div>
                     <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                      <div><dt className="text-white/40">Phone</dt><dd className="mt-1 text-white/70">{user.phone || '—'}</dd></div>
-                      <div><dt className="text-white/40">Registered</dt><dd className="mt-1 text-white/70">{formatDate(user.createdAt)}</dd></div>
-                      <div className="col-span-2"><dt className="text-white/40">Last login</dt><dd className={`mt-1 ${user.lastLoginAt ? 'text-white/70' : 'text-amber-200/80'}`}>{formatDate(user.lastLoginAt)}</dd></div>
+                      <div><dt className="text-white/60">Phone</dt><dd className="mt-1 text-white/80">{user.phone || '—'}</dd></div>
+                      <div><dt className="text-white/60">Registered</dt><dd className="mt-1 text-white/80">{formatDate(user.createdAt)}</dd></div>
+                      <div className="col-span-2"><dt className="text-white/60">Last login</dt><dd className={`mt-1 ${user.lastLoginAt ? 'text-white/80' : 'text-amber-200/80'}`}>{formatDate(user.lastLoginAt)}</dd></div>
                     </dl>
                   </article>
                 ))}

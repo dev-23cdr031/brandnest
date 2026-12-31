@@ -183,7 +183,7 @@ const tableDefinitions: Record<CreatorTable, TableDefinition> = {
 }
 
 const inputClass =
-  'mt-2 w-full rounded-lg border border-white/10 bg-[#111315] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-red-400/70 focus:ring-2 focus:ring-red-400/15 disabled:cursor-not-allowed disabled:opacity-60'
+  'mt-2 w-full rounded-lg border border-white/10 bg-[#111315] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-white/60 focus:border-red-400/70 focus:ring-2 focus:ring-red-400/15 disabled:cursor-not-allowed disabled:opacity-60'
 
 function emptyRows(): Record<CreatorTable, CreatorRow[]> {
   return {
@@ -473,7 +473,7 @@ export default function CreatorAssignmentsAdminPage() {
           </span>
         ) : (
           <>
-            <span className="text-xs font-semibold text-white/65">{field.label}{field.required ? ' *' : ''}</span>
+            <span className="text-xs font-semibold text-white/75">{field.label}{field.required ? ' *' : ''}</span>
             {field.type === 'textarea' ? (
               <textarea
                 {...shared}
@@ -513,7 +513,7 @@ export default function CreatorAssignmentsAdminPage() {
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0a0a0a] text-white">
-        <div className="flex items-center gap-3 text-sm text-white/65"><Loader2 className="h-5 w-5 animate-spin text-red-400" />Verifying admin access…</div>
+        <div className="flex items-center gap-3 text-sm text-white/75"><Loader2 className="h-5 w-5 animate-spin text-red-400" />Verifying admin access…</div>
       </main>
     )
   }
@@ -532,7 +532,7 @@ export default function CreatorAssignmentsAdminPage() {
       <header className="border-b border-white/[0.08] bg-[#0a0a0a]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/admin" aria-label="Back to admin dashboard" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/65 transition hover:border-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">
+            <Link href="/admin" aria-label="Back to admin dashboard" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/75 transition hover:border-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
@@ -549,29 +549,29 @@ export default function CreatorAssignmentsAdminPage() {
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <section className="flex flex-col justify-between gap-5 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm text-white/50">Assignment desk</p>
+            <p className="text-sm text-white/65">Assignment desk</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Manage creator work</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">
               Assign editor and influencer work, manage client relationships, and keep earnings and payment records accurate.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 py-2 sm:self-auto">
             <ClipboardList className="h-4 w-4 text-red-300" />
             <span className="text-sm font-semibold tabular-nums">{totalRecords}</span>
-            <span className="text-xs text-white/45">records</span>
+            <span className="text-xs text-white/65">records</span>
           </div>
         </section>
 
         <section aria-label="Creator record totals" className="grid gap-3 py-5 sm:grid-cols-2">
           <div className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-white/[0.025] px-4 py-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-sky-300"><Briefcase className="h-4 w-4" /></span>
-            <div><p className="text-lg font-bold tabular-nums">{editorCount}</p><p className="text-xs text-white/45">Video editor records</p></div>
-            <span className="ml-auto text-xs text-white/35">{VIDEO_EDITOR_EMAILS.length} staff</span>
+            <div><p className="text-lg font-bold tabular-nums text-white">{editorCount}</p><p className="text-xs text-white/65">Video editor records</p></div>
+            <span className="ml-auto text-xs text-white/60">{VIDEO_EDITOR_EMAILS.length} staff</span>
           </div>
           <div className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-white/[0.025] px-4 py-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-400/10 text-pink-300"><Camera className="h-4 w-4" /></span>
-            <div><p className="text-lg font-bold tabular-nums">{influencerCount}</p><p className="text-xs text-white/45">Influencer records</p></div>
-            <span className="ml-auto text-xs text-white/35">{INFLUENCER_EMAILS.length} staff</span>
+            <div><p className="text-lg font-bold tabular-nums text-white">{influencerCount}</p><p className="text-xs text-white/65">Influencer records</p></div>
+            <span className="ml-auto text-xs text-white/60">{INFLUENCER_EMAILS.length} staff</span>
           </div>
         </section>
 
@@ -600,12 +600,12 @@ export default function CreatorAssignmentsAdminPage() {
                       setNotice('')
                     }}
                     className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
-                      selected ? 'border-red-400/35 bg-red-500/[0.09] text-red-100' : 'border-transparent text-white/55 hover:border-white/10 hover:bg-white/[0.03] hover:text-white/85'
+                      selected ? 'border-red-400/35 bg-red-500/[0.09] text-red-100' : 'border-transparent text-white/70 hover:border-white/10 hover:bg-white/[0.03] hover:text-white/85'
                     }`}
                   >
                     <TabIcon className="h-3.5 w-3.5" />
                     {definition.label}
-                    <span className="rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums text-white/55">{records[table].length}</span>
+                    <span className="rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums text-white/75">{records[table].length}</span>
                   </button>
                 )
               })}
@@ -619,7 +619,7 @@ export default function CreatorAssignmentsAdminPage() {
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-red-300/80">New record · {activeDefinition.group}</p>
                   <h3 id="create-record-title" className="mt-1 text-base font-semibold">{activeDefinition.label}</h3>
-                  <p className="mt-1 text-xs leading-5 text-white/45">{activeDefinition.description}</p>
+                  <p className="mt-1 text-xs leading-5 text-white/65">{activeDefinition.description}</p>
                 </div>
               </div>
               <form className="mt-5 space-y-4" onSubmit={(event) => void saveRecord(event)}>
@@ -637,10 +637,10 @@ export default function CreatorAssignmentsAdminPage() {
                   <ActiveIcon className="h-4 w-4 text-red-300" />
                   <div>
                     <h3 id="records-title" className="text-base font-semibold">{activeDefinition.label}</h3>
-                    <p className="mt-0.5 text-xs text-white/40">{data.length} records · ordered newest first</p>
+                    <p className="mt-0.5 text-xs text-white/65">{data.length} records · ordered newest first</p>
                   </div>
                 </div>
-                <button type="button" onClick={() => void loadTable(activeTable)} disabled={loading[activeTable]} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-white/60 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-50">
+                <button type="button" onClick={() => void loadTable(activeTable)} disabled={loading[activeTable]} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-50">
                   <RefreshCw className={`h-3.5 w-3.5 ${loading[activeTable] ? 'animate-spin' : ''}`} />Refresh
                 </button>
               </div>
@@ -648,20 +648,20 @@ export default function CreatorAssignmentsAdminPage() {
               {loadErrors[activeTable] && (
                 <div role="alert" className="mt-4 rounded-lg border border-red-400/25 bg-red-500/[0.08] p-4">
                   <p className="text-sm font-semibold text-red-100">Could not load {activeDefinition.label.toLowerCase()}.</p>
-                  <p className="mt-1 break-words text-xs leading-5 text-red-100/70">{loadErrors[activeTable]}</p>
+                  <p className="mt-1 break-words text-xs leading-5 text-red-100/85">{loadErrors[activeTable]}</p>
                   <button type="button" onClick={() => void loadTable(activeTable)} className="mt-3 text-xs font-semibold text-red-200 underline underline-offset-2">Try again</button>
                 </div>
               )}
 
               {loading[activeTable] ? (
-                <div role="status" className="mt-4 flex min-h-48 items-center justify-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.015] text-sm text-white/50">
+                <div role="status" className="mt-4 flex min-h-48 items-center justify-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.015] text-sm text-white/65">
                   <Loader2 className="h-4 w-4 animate-spin text-red-300" />Loading records…
                 </div>
               ) : loadErrors[activeTable] ? null : data.length === 0 ? (
                 <div className="mt-4 rounded-lg border border-dashed border-white/[0.12] px-5 py-12 text-center">
-                  <ActiveIcon className="mx-auto h-7 w-7 text-white/25" />
+                  <ActiveIcon className="mx-auto h-7 w-7 text-white/45" />
                   <p className="mt-3 text-sm font-medium text-white/75">No {activeDefinition.label.toLowerCase()} yet</p>
-                  <p className="mt-1 text-xs text-white/40">Create the first record using the form.</p>
+                  <p className="mt-1 text-xs text-white/65">Create the first record using the form.</p>
                 </div>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -672,8 +672,8 @@ export default function CreatorAssignmentsAdminPage() {
                         {editing ? (
                           <>
                             <div className="mb-4 flex items-center justify-between gap-3">
-                              <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300/80">Editing record</p><p className="mt-1 text-xs text-white/45">Update the details below, then save.</p></div>
-                              <button type="button" onClick={() => { setEditingId(''); setEditValues({}) }} className="rounded-md px-2 py-1 text-xs text-white/55 hover:bg-white/[0.05] hover:text-white">Cancel</button>
+                              <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300/80">Editing record</p><p className="mt-1 text-xs text-white/65">Update the details below, then save.</p></div>
+                              <button type="button" onClick={() => { setEditingId(''); setEditValues({}) }} className="rounded-md px-2 py-1 text-xs text-white/75 hover:bg-white/[0.05] hover:text-white">Cancel</button>
                             </div>
                             <form onSubmit={(event) => void saveRecord(event, true, row.id)} className="space-y-4">
                               <div className="grid gap-3 sm:grid-cols-2">{renderFields(activeTable, 'edit', editValues, setEditValues, saving)}</div>
@@ -692,7 +692,7 @@ export default function CreatorAssignmentsAdminPage() {
                                   if (value === null || value === undefined || value === '') return null
                                   return (
                                     <div key={field.key} className={field.type === 'textarea' ? 'sm:col-span-2' : ''}>
-                                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/35">{field.label}</p>
+                                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/65">{field.label}</p>
                                       <p className={`mt-1 break-words text-xs leading-5 ${field.key === 'paid' ? (value ? 'font-semibold text-emerald-300' : 'text-amber-200') : 'text-white/80'}`}>
                                         {displayValue(field, value)}
                                       </p>
@@ -704,7 +704,7 @@ export default function CreatorAssignmentsAdminPage() {
                                 <button
                                   type="button"
                                   onClick={() => { setEditingId(row.id); setEditValues(rowValues(activeTable, row)); setOperationError(''); setNotice('') }}
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 px-2.5 py-2 text-xs font-medium text-white/65 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 px-2.5 py-2 text-xs font-medium text-white/75 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />Edit
                                 </button>
@@ -713,13 +713,13 @@ export default function CreatorAssignmentsAdminPage() {
                                   onClick={() => void deleteRecord(row)}
                                   disabled={deletingId === row.id}
                                   aria-label={`Delete ${activeDefinition.noun}`}
-                                  className="inline-flex items-center justify-center rounded-md border border-red-300/15 p-2 text-red-200/75 transition hover:border-red-300/30 hover:bg-red-500/10 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
+                                  className="inline-flex items-center justify-center rounded-md border border-red-300/15 p-2 text-red-200/85 transition hover:border-red-300/30 hover:bg-red-500/10 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
                                 >
                                   {deletingId === row.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                                 </button>
                               </div>
                             </div>
-                            <p className="mt-3 border-t border-white/[0.06] pt-2.5 text-[10px] text-white/30">
+                            <p className="mt-3 border-t border-white/[0.06] pt-2.5 text-[10px] text-white/60">
                               Added {new Date(row.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                             </p>
                           </>
@@ -733,7 +733,7 @@ export default function CreatorAssignmentsAdminPage() {
           </div>
         </section>
 
-        <p className="mt-4 text-xs leading-5 text-white/35">
+        <p className="mt-4 text-xs leading-5 text-white/60">
           Assignment controls are limited to role-assigned staff. Database row-level security remains authoritative for all changes.
         </p>
       </div>

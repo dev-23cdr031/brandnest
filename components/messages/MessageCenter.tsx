@@ -589,7 +589,7 @@ export default function MessageCenter({ extraRecipients = [] }: MessageCenterPro
                                 : 'rounded-bl-md border border-white/15 bg-white/[0.09] text-white'
                             }`}
                           >
-                            <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                            <p className="break-words whitespace-pre-wrap text-white">{m.body}</p>
                             <div
                               className={`mt-1 flex items-center justify-end gap-1 text-[0.6rem] ${
                                 mine ? 'text-white/85' : 'text-white/75'

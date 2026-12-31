@@ -212,7 +212,7 @@ export default function AdminAiPage() {
         <div className="max-w-md text-center">
           <AlertTriangle className="mx-auto mb-4 h-8 w-8 text-red-400" />
           <h1 className="text-2xl font-black">Administrator access required</h1>
-          <p className="mt-2 text-sm text-white/60">{error}</p>
+          <p className="mt-2 text-sm text-white/75">{error}</p>
           <Link href="/admin" className="mt-6 inline-flex rounded-xl border border-white/10 px-4 py-2 text-sm font-bold">Return to admin</Link>
         </div>
       </main>
@@ -224,7 +224,7 @@ export default function AdminAiPage() {
       <div className="mx-auto max-w-[1500px]">
         <header className="mb-6 flex flex-col gap-4 border-b border-white/10 pb-5 md:flex-row md:items-end md:justify-between print:border-black/20">
           <div>
-            <Link href="/admin" className="mb-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/50 hover:text-white print:hidden">
+            <Link href="/admin" className="mb-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/70 hover:text-white print:hidden">
               <ArrowLeft className="h-3.5 w-3.5" /> Admin centre
             </Link>
             <p className="text-[0.65rem] font-black uppercase tracking-[0.32em] text-red-400">Brandnest AI</p>
@@ -263,31 +263,31 @@ export default function AdminAiPage() {
                 <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
                   <article className="rounded-2xl border border-white/10 bg-[#111] p-5 print:border-black/20 print:bg-white">
                     <div className="flex items-center justify-between">
-                      <div><p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/40 print:text-black/50">Coverage</p><h2 className="mt-1 text-lg font-black">Recorded project payments</h2></div>
+                      <div><p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/65 print:text-black/65">Coverage</p><h2 className="mt-1 text-lg font-black">Recorded project payments</h2></div>
                       <span className={`rounded-full border px-2.5 py-1 text-[0.65rem] font-black uppercase ${data.finance.status === 'verified' ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>{data.finance.status}</span>
                     </div>
                     <div className="mt-5 grid gap-5 sm:grid-cols-2">
                       <div>
-                        <p className="text-xs font-bold text-white/45">Amount due (all-time)</p>
-                        <p className="mt-1 text-2xl font-black">{data.finance.status === 'unavailable' || data.finance.totalDue === null ? '—' : `${data.finance.truncated ? '≥' : ''}${data.finance.totalDue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</p>
+                        <p className="text-xs font-bold text-white/75 print:text-black/75">Amount due (all-time)</p>
+                        <p className="mt-1 text-2xl font-black text-white print:text-black">{data.finance.status === 'unavailable' || data.finance.totalDue === null ? '—' : `${data.finance.truncated ? '≥' : ''}${data.finance.totalDue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white/45">Amount paid (selected paid-date range)</p>
-                        <p className="mt-1 text-2xl font-black">{data.finance.status === 'unavailable' || data.finance.totalPaid === null ? '—' : `${data.finance.truncated ? '≥' : ''}${data.finance.totalPaid.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</p>
+                        <p className="text-xs font-bold text-white/75 print:text-black/75">Amount paid (selected paid-date range)</p>
+                        <p className="mt-1 text-2xl font-black text-white print:text-black">{data.finance.status === 'unavailable' || data.finance.totalPaid === null ? '—' : `${data.finance.truncated ? '≥' : ''}${data.finance.totalPaid.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</p>
                       </div>
                     </div>
                     <p className="mt-4 text-xs leading-relaxed text-amber-200/75">Currency is unspecified. Amount due and payment status counts are all-time; status counts include pending and undated records. Amount due has month semantics but no due timestamp. Amount paid is filtered by paid_date for the selected window; undated records are excluded from ranged views. Malformed due cells are all-time, while malformed paid cells use this paid-date window. These are recorded project payment figures, not company revenue or audited totals.</p>
                     <div className="mt-4 border-t border-white/10 pt-3">
-                      <p className="text-xs font-bold text-white/45">Payment statuses (all-time)</p>
+                      <p className="text-xs font-bold text-white/75 print:text-black/75">Payment statuses (all-time)</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {Object.entries(data.finance.statuses).map(([status, count]) => <span key={status} className="rounded-full border border-white/10 px-2.5 py-1 text-xs text-white/70">{status}: {count}</span>)}
-                        {Object.keys(data.finance.statuses).length === 0 && <span className="text-xs text-white/50">No payment status data available.</span>}
+                        {Object.keys(data.finance.statuses).length === 0 && <span className="text-xs text-white/70">No payment status data available.</span>}
                       </div>
                     </div>
                   </article>
 
                   <article className="rounded-2xl border border-white/10 bg-[#111] p-5 print:border-black/20 print:bg-white">
-                    <p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/40">Project status</p>
+                    <p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/65">Project status</p>
                     <div className="mt-4 space-y-3">
                       {Object.entries(data.projects.statuses).map(([status, count]) => (
                         <div key={status}>
@@ -295,15 +295,15 @@ export default function AdminAiPage() {
                           <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-red-500" style={{ width: `${(count / maxProjectCount) * 100}%` }} /></div>
                         </div>
                       ))}
-                      {Object.keys(data.projects.statuses).length === 0 && <p className="text-sm text-white/50">No project status data available.</p>}
+                      {Object.keys(data.projects.statuses).length === 0 && <p className="text-sm text-white/70">No project status data available.</p>}
                     </div>
-                    <p className="mt-4 text-xs text-white/45">Current state only; this count is not filtered by the reporting window. due_day is not used to infer deadlines or delays.</p>
+                    <p className="mt-4 text-xs text-white/70">Current state only; this count is not filtered by the reporting window. due_day is not used to infer deadlines or delays.</p>
                   </article>
                 </div>
 
                 <article className="mt-4 rounded-2xl border border-white/10 bg-[#111] p-5 print:border-black/20 print:bg-white">
                   <div className="flex items-center justify-between">
-                    <div><p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/40">Data coverage rail</p><h2 className="mt-1 text-lg font-black">Verified and unavailable domains</h2></div>
+                    <div><p className="text-[0.62rem] font-black uppercase tracking-[0.24em] text-white/65">Data coverage rail</p><h2 className="mt-1 text-lg font-black">Verified and unavailable domains</h2></div>
                     <Sparkles className="h-5 w-5 text-red-400" />
                   </div>
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -317,12 +317,12 @@ export default function AdminAiPage() {
                     ].map(([name, status]) => (
                       <div key={name} className="flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.025] px-3 py-2.5">
                         <span className="text-xs font-bold">{name}</span>
-                        <span className={`text-[0.62rem] font-black uppercase ${status === 'verified' ? 'text-emerald-300' : status === 'partial' ? 'text-amber-300' : 'text-white/35'}`}>{status}</span>
+                        <span className={`text-[0.62rem] font-black uppercase ${status === 'verified' ? 'text-emerald-300' : status === 'partial' ? 'text-amber-300' : 'text-white/65'}`}>{status}</span>
                       </div>
                     ))}
                   </div>
                   <div className="mt-3 space-y-1">
-                    {data.unavailable.map(item => <p key={item.domain} className="text-xs text-white/45">{item.domain}: {item.reason}</p>)}
+                    {data.unavailable.map(item => <p key={item.domain} className="text-xs text-white/70">{item.domain}: {item.reason}</p>)}
                   </div>
                 </article>
               </>
@@ -332,7 +332,7 @@ export default function AdminAiPage() {
           <aside className="rounded-2xl border border-white/10 bg-[#111] print:hidden">
             <div className="border-b border-white/10 p-4">
               <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-red-400" /><h2 className="font-black">AI copilot</h2></div>
-              <p className="mt-1 text-xs text-white/45">Fixed aggregate queries · no mutations</p>
+              <p className="mt-1 text-xs text-white/70">Fixed aggregate queries · no mutations</p>
             </div>
             <div className="max-h-[340px] overflow-y-auto p-4">
               {messages.length === 0 && (
@@ -368,20 +368,20 @@ export default function AdminAiPage() {
                 </button>
               )}
               <div className="flex gap-2">
-                <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={500} placeholder="Ask about verified operational data…" aria-label="Ask Brandnest AI" className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none placeholder:text-white/35 focus:border-red-400/50" />
+                <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={500} placeholder="Ask about verified operational data…" aria-label="Ask Brandnest AI" className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none placeholder:text-white/65 focus:border-red-400/50" />
                 <button type="submit" disabled={chatLoading || !draft.trim()} aria-label="Send question" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-600 text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
               </div>
-              <p className="mt-2 text-[0.62rem] leading-relaxed text-white/45">Your sanitized question is sent to Gemini with fixed instructions and aggregate-only data. Common emails and phones are redacted; no database PII or prior message text/assistant replies are sent. Follow-ups may include fixed categories only.</p>
+              <p className="mt-2 text-[0.62rem] leading-relaxed text-white/70">Your sanitized question is sent to Gemini with fixed instructions and aggregate-only data. Common emails and phones are redacted; no database PII or prior message text/assistant replies are sent. Follow-ups may include fixed categories only.</p>
             </form>
             {conversations.length > 0 && (
               <div className="border-t border-white/10 p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-white/35">Recent conversations</p>
+                  <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-white/65">Recent conversations</p>
                   <button type="button" onClick={() => { setConversationId(null); setMessages([]); setChatError(''); setRetryQuestion('') }} className="text-[0.62rem] font-bold text-red-300 hover:text-red-200">New chat</button>
                 </div>
                 <div className="space-y-1">
                   {conversations.slice(0, 5).map(item => (
-                    <button key={item.id} type="button" onClick={() => void openConversation(item.id)} className={`block w-full truncate rounded-lg px-2 py-2 text-left text-xs ${conversationId === item.id ? 'bg-red-600 text-white' : 'text-white/55 hover:bg-white/5 hover:text-white'}`}>{item.title}</button>
+                    <button key={item.id} type="button" onClick={() => void openConversation(item.id)} className={`block w-full truncate rounded-lg px-2 py-2 text-left text-xs ${conversationId === item.id ? 'bg-red-600 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>{item.title}</button>
                   ))}
                 </div>
               </div>
@@ -401,9 +401,9 @@ export default function AdminAiPage() {
 function Metric({ title, value, badge, detail, accent = false }: { title: string; value: string; badge: string; detail: string; accent?: boolean }) {
   return (
     <article className={`rounded-2xl border p-4 ${accent ? 'border-red-400/25 bg-red-500/[0.055]' : 'border-white/10 bg-[#111]'}`}>
-      <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-white/55">{title}</p><span className={`rounded-full px-2 py-0.5 text-[0.58rem] font-black uppercase ${badge === 'verified' ? 'bg-emerald-400/10 text-emerald-300' : badge === 'partial' ? 'bg-amber-400/10 text-amber-300' : 'bg-white/8 text-white/40'}`}>{badge}</span></div>
-      <p className="mt-3 text-2xl font-black tracking-tight">{value}</p>
-      <p className="mt-1 text-[0.68rem] text-white/40">{detail}</p>
+      <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-white/75 print:text-black/75">{title}</p><span className={`rounded-full px-2 py-0.5 text-[0.58rem] font-black uppercase ${badge === 'verified' ? 'bg-emerald-400/10 text-emerald-300' : badge === 'partial' ? 'bg-amber-400/10 text-amber-300' : 'bg-white/8 text-white/65'}`}>{badge}</span></div>
+      <p className="mt-3 text-2xl font-black tracking-tight text-white print:text-black">{value}</p>
+      <p className="mt-1 text-[0.68rem] text-white/65 print:text-black/65">{detail}</p>
     </article>
   )
 }
