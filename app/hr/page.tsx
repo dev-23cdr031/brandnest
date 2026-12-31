@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeOfficialTeamRoster } from '@/lib/team-points'
+import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import {
   Banknote,
@@ -12,7 +12,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
-  Crown,
   LayoutDashboard,
   Loader2,
   Medal,
@@ -462,6 +461,7 @@ export default function HRPage() {
     ...team,
     members: team.members.map((m) => ({ ...m, points: getWeeklyPoints(team, weekKey)[m.id] ?? 0 })),
   }))
+  const overallLeader = getOverallTeamLeader(weeklyTeams)
 
   const updatePoints = (teamId: string, memberId: string, delta: number) => {
     setTeams((prev) =>
@@ -1418,8 +1418,6 @@ export default function HRPage() {
                   const accentBorder = isTeam1 ? 'border-red-500/30' : 'border-blue-500/30'
                   const accentButton = isTeam1 ? 'bg-red-600 hover:bg-red-500' : 'bg-blue-600 hover:bg-blue-500'
                   const sortedMembers = [...team.members].sort((a, b) => b.points - a.points)
-                  const teamTop = sortedMembers[0]
-
                   return (
                     <section key={team.id} className={`rounded-3xl border ${accentBorder} bg-white/[0.03] p-6`}>
                       <div className="flex items-center justify-between gap-4">
@@ -1438,10 +1436,9 @@ export default function HRPage() {
                         </div>
                       </div>
 
-                      {teamTop && teamTop.points > 0 && (
+                      {overallLeader?.team.id === team.id && (
                         <div className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${isTeam1 ? 'border-red-400/30 bg-red-500/10 text-red-300' : 'border-blue-400/30 bg-blue-500/10 text-blue-300'}`}>
-                          <Trophy className="h-4 w-4" />
-                          {teamTop.name} is leading {team.name}
+                          {`${overallLeader.captainName}'s team is leading`}
                         </div>
                       )}
 
@@ -1462,10 +1459,8 @@ export default function HRPage() {
                                 <div>
                                   <p className={`font-semibold ${isTop ? 'text-amber-300' : 'text-white'}`}>
                                     {member.name}
-                                    {isTop && <Trophy className="ml-1.5 inline h-4 w-4" />}
                                     {member.isTeamLead && (
                                       <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.65rem] font-bold text-amber-300">
-                                        <Crown className="inline h-3 w-3" />
                                         Captain
                                       </span>
                                     )}

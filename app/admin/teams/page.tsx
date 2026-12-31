@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
-  Crown,
   LayoutDashboard,
   Loader2,
   LogIn,
@@ -18,7 +17,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeOfficialTeamRoster } from '@/lib/team-points'
+import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import { WeekPointsBadge } from '@/components/dashboard'
 
@@ -50,7 +49,7 @@ const initialTeams: Team[] = [
     id: 'team1',
     name: 'Team 1',
     color: 'red',
-    weeksWins: 4,
+    weeksWins: 0,
     members: [
       { id: 't1m1', name: 'Ranjith', points: 0, isTeamLead: true },
       { id: 't1m2', name: 'Hariharan', points: 0, isViceCaptain: true },
@@ -65,7 +64,7 @@ const initialTeams: Team[] = [
     id: 'team2',
     name: 'Team 2',
     color: 'blue',
-    weeksWins: 1,
+    weeksWins: 0,
     members: [
       { id: 't2m1', name: 'Rhea', points: 0, isTeamLead: true },
       { id: 't2m2', name: 'Varshaa', points: 0, isViceCaptain: true },
@@ -163,7 +162,7 @@ export default function AdminTeamsPage() {
               seenIds.add(id)
               return { ...m, id }
             }),
-            weeksWins: t.name === 'Team 1' ? 4 : t.name === 'Team 2' ? 1 : (t.weeksWins ?? 0),
+            weeksWins: t.name === 'Team 1' || t.name === 'Team 2' ? 0 : (t.weeksWins ?? 0),
           }
         })
         setTeams(mergeOfficialTeamRoster(merged))
@@ -280,6 +279,7 @@ export default function AdminTeamsPage() {
   const team1Total = team1?.members.reduce((sum, m) => sum + m.points, 0) ?? 0
   const team2Total = team2?.members.reduce((sum, m) => sum + m.points, 0) ?? 0
   const leader = team1Total > team2Total ? 'Team 1' : team2Total > team1Total ? 'Team 2' : 'Tie'
+  const overallLeader = getOverallTeamLeader(sortedTeams)
   const totalPoints = team1Total + team2Total
   const team1Percent = totalPoints > 0 ? (team1Total / totalPoints) * 100 : 50
 
@@ -329,8 +329,7 @@ export default function AdminTeamsPage() {
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(220,38,38,0.15),transparent_50%)]" />
           <div className="relative">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.3em] text-amber-300">
-              <Trophy className="h-4 w-4" />
-              {leader === 'Tie' ? 'It\'s a Tie!' : `${leader} is Leading`}
+              {leader === 'Tie' ? 'It\'s a Tie!' : overallLeader ? `${overallLeader.captainName}'s team is leading` : `${leader} is Leading`}
             </div>
             <div className="mt-6 flex items-center justify-center gap-6 sm:gap-12">
               <div className="text-center">
@@ -376,8 +375,6 @@ export default function AdminTeamsPage() {
             const accentButton = isTeam1
               ? 'bg-red-600 hover:bg-red-500'
               : 'bg-blue-600 hover:bg-blue-500'
-            const teamTop = team.members[0]
-
             return (
               <section key={team.id} className={`rounded-3xl border ${accentBorder} bg-white/[0.03] p-6`}>
                 <div className="flex items-center justify-between gap-4">
@@ -402,10 +399,9 @@ export default function AdminTeamsPage() {
                   </div>
                 </div>
 
-                {teamTop && teamTop.points > 0 && (
+                {overallLeader?.team.id === team.id && (
                   <div className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${isTeam1 ? 'border-red-400/30 bg-red-500/10 text-red-300' : 'border-blue-400/30 bg-blue-500/10 text-blue-300'}`}>
-                    <Crown className="h-4 w-4" />
-                    {teamTop.name} is leading {team.name}
+                    {`${overallLeader.captainName}'s team is leading`}
                   </div>
                 )}
 
@@ -426,7 +422,6 @@ export default function AdminTeamsPage() {
                           <div>
                             <p className={`font-semibold ${isTop ? 'text-amber-300' : 'text-white'}`}>
                               {member.name}
-                              {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                               {member.isTeamLead && (
                                 <span className={`ml-2 inline-flex items-center gap-1 rounded-full ${accentBg} ${accentText} px-2 py-0.5 text-xs font-bold`}>
                                   Captain

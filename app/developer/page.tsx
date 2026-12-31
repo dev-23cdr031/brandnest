@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeOfficialTeamRoster } from '@/lib/team-points'
+import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints } from '@/lib/weekly-points'
 import {
   BadgeCheck,
@@ -11,7 +11,6 @@ import {
   Briefcase,
   CalendarDays,
   Clock3,
-  Crown,
   LayoutDashboard,
   Loader2,
   Medal,
@@ -247,6 +246,7 @@ export default function DeveloperDashboard() {
           Number(a.id === 'team1' || a.name.toLowerCase().includes('1')) ||
         a.id.localeCompare(b.id),
     )
+  const overallLeader = getOverallTeamLeader(sortedTeams)
 
   const tabs = [
     { id: 'projects', label: 'Projects', icon: Briefcase },
@@ -457,6 +457,12 @@ export default function DeveloperDashboard() {
                         </div>
                       </div>
 
+                      {overallLeader?.team.id === team.id && (
+                        <div className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${isTeam1 ? 'border-red-400/30 bg-red-500/10 text-red-300' : 'border-blue-400/30 bg-blue-500/10 text-blue-300'}`}>
+                          {`${overallLeader.captainName}'s team is leading`}
+                        </div>
+                      )}
+
                       <div className="mt-6 space-y-2">
                         {team.members.map((member, memberIndex) => {
                           const isTop = memberIndex === 0 && member.points > 0
@@ -474,10 +480,8 @@ export default function DeveloperDashboard() {
                                 <div>
                                   <p className={`font-semibold ${isTop ? 'text-amber-300' : 'text-white'}`}>
                                     {member.name}
-                                    {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                                     {member.isTeamLead && (
                                       <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.65rem] font-bold text-amber-300">
-                                        <Crown className="inline h-3 w-3" />
                                         Captain
                                       </span>
                                     )}
@@ -497,10 +501,6 @@ export default function DeveloperDashboard() {
                               ) : member.isViceCaptain ? (
                                 <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-xs font-bold text-white/75">
                                   Vice-Captain
-                                </span>
-                              ) : isTop ? (
-                                <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                                  Leader
                                 </span>
                               ) : null}
                             </div>

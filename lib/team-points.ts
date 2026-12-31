@@ -36,6 +36,37 @@ const normalizeName = (name: string) => name.trim().toLowerCase().replace(/\s+/g
 export const getTeamMemberPortrait = (name: string) => portraits[normalizeName(name)]
 export const getTeamMemberInitial = (name: string) => name.trim().charAt(0).toUpperCase() || '?'
 
+export function getTeamAggregatePoints(team: TeamPointsTeam): number {
+  return team.members.reduce((total, member) => total + (member.points ?? 0), 0)
+}
+
+export function getTeamCaptainName(team: TeamPointsTeam): string | null {
+  const captain = team.members.find((member) => member.isTeamLead)
+  if (captain?.name.trim()) return captain.name.trim()
+
+  const teamKey = team.id === 'team1' || normalizeName(team.name) === 'team 1'
+    ? 'team1'
+    : team.id === 'team2' || normalizeName(team.name) === 'team 2'
+      ? 'team2'
+      : null
+
+  if (teamKey === 'team1') return 'Ranjith'
+  if (teamKey === 'team2') return 'Rhea'
+  return null
+}
+
+export function getOverallTeamLeader<T extends TeamPointsTeam>(teams: T[]): { team: T; captainName: string } | null {
+  if (teams.length < 2) return null
+
+  const ranked = [...teams].sort((a, b) => getTeamAggregatePoints(b) - getTeamAggregatePoints(a))
+  const leading = ranked[0]
+  const runnerUp = ranked[1]
+  if (!leading || (runnerUp && getTeamAggregatePoints(leading) === getTeamAggregatePoints(runnerUp))) return null
+
+  const captainName = getTeamCaptainName(leading)
+  return captainName ? { team: leading, captainName } : null
+}
+
 type OfficialTeamMember = {
   id: string
   name: string

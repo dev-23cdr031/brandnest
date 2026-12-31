@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
-import { mergeOfficialTeamRoster } from '@/lib/team-points'
+import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -16,7 +16,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
-  Crown,
   FileWarning,
   Handshake,
   Inbox,
@@ -244,7 +243,7 @@ const mergeTeamDefaults = (data: Team[]): Team[] => {
     return {
       ...t,
       members,
-      weeksWins: t.name === 'Team 1' ? 4 : t.name === 'Team 2' ? 1 : (t.weeksWins ?? 0),
+      weeksWins: t.name === 'Team 1' || t.name === 'Team 2' ? 0 : (t.weeksWins ?? 0),
     }
   })
   return mergeOfficialTeamRoster(normalizedTeams)
@@ -1412,6 +1411,7 @@ export default function AdminPage() {
   const team1Total = team1?.members.reduce((sum, m) => sum + m.points, 0) ?? 0
   const team2Total = team2?.members.reduce((sum, m) => sum + m.points, 0) ?? 0
   const leader = team1Total > team2Total ? 'Team 1' : team2Total > team1Total ? 'Team 2' : 'Tie'
+  const overallLeader = getOverallTeamLeader(sortedTeams)
   const totalPoints = team1Total + team2Total
   const team1Percent = totalPoints > 0 ? (team1Total / totalPoints) * 100 : 50
 
@@ -1744,7 +1744,7 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-bold text-amber-300">{leader === 'Tie' ? 'It\'s a Tie!' : `${leader} Leading`}</p>
+                      <p className="text-sm font-bold text-amber-300">{leader === 'Tie' ? 'It\'s a Tie!' : overallLeader ? `${overallLeader.captainName}'s team is leading` : `${leader} is Leading`}</p>
                       <p className="text-xs text-white/50">Team 1: {team1Total} · Team 2: {team2Total}</p>
                     </div>
                   </div>
@@ -3743,8 +3743,7 @@ export default function AdminPage() {
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(220,38,38,0.15),transparent_50%)]" />
                 <div className="relative">
                   <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.3em] text-amber-300">
-                    <Trophy className="h-4 w-4" />
-                    {leader === 'Tie' ? 'It\'s a Tie!' : `${leader} is Leading`}
+                    {leader === 'Tie' ? 'It\'s a Tie!' : overallLeader ? `${overallLeader.captainName}'s team is leading` : `${leader} is Leading`}
                   </div>
                   <div className="mt-6 flex items-center justify-center gap-6 sm:gap-12">
                     <div className="text-center">
@@ -3781,7 +3780,6 @@ export default function AdminPage() {
                   const accentBg = isTeam1 ? 'bg-red-500/10' : 'bg-blue-500/10'
                   const accentBorder = isTeam1 ? 'border-red-500/30' : 'border-blue-500/30'
                   const accentButton = isTeam1 ? 'bg-red-600 hover:bg-red-500' : 'bg-blue-600 hover:bg-blue-500'
-                  const teamTop = team.members[0]
 
                   return (
                     <section key={team.id} className={`rounded-3xl border ${accentBorder} bg-white/[0.03] p-6`}>
@@ -3807,10 +3805,9 @@ export default function AdminPage() {
                         </div>
                       </div>
 
-                      {teamTop && teamTop.points > 0 && (
+                      {overallLeader?.team.id === team.id && (
                         <div className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${isTeam1 ? 'border-red-400/30 bg-red-500/10 text-red-300' : 'border-blue-400/30 bg-blue-500/10 text-blue-300'}`}>
-                          <Crown className="h-4 w-4" />
-                          {teamTop.name} is leading {team.name}
+                          {`${overallLeader.captainName}'s team is leading`}
                         </div>
                       )}
 
@@ -3831,7 +3828,6 @@ export default function AdminPage() {
                                 <div>
                                   <p className={`font-semibold ${isTop ? 'text-amber-300' : 'text-white'}`}>
                                     {member.name}
-                                    {isTop && <Crown className="ml-1.5 inline h-4 w-4" />}
                                     {member.isTeamLead && (
                                       <span className={`ml-2 inline-flex items-center gap-1 rounded-full ${accentBg} ${accentText} px-2 py-0.5 text-xs font-bold`}>
                                         Captain
