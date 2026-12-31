@@ -24,7 +24,7 @@ const fundingPartners = [
 export function Footer() {
   const footerLinks = {
     Services: ['Web Design', 'Development', 'Branding', 'Strategy'],
-    Company: ['About Us', 'Team', 'Hackathon Winners', 'Hall of Fame', 'In-Plant Training', 'Internship', 'Contact'],
+    Company: ['About Us', 'Team', 'Hackathon Winners', 'Records', 'Hall of Fame', 'In-Plant Training', 'Internship', 'Contact'],
     Legal: ['Privacy Policy', 'Terms of Service', 'Cookie Policy'],
   }
 
@@ -67,6 +67,8 @@ export function Footer() {
                               ? '/team'
                               : category === 'Company' && link === 'Hackathon Winners'
                                 ? '/hackathon-winners'
+                                : category === 'Company' && link === 'Records'
+                                  ? '/record'
                                 : category === 'Company' && link === 'Hall of Fame'
                                   ? '/admin/hall-of-fame'
                                 : category === 'Company' && link === 'In-Plant Training'
