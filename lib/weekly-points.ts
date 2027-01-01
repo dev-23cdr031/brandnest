@@ -3,30 +3,51 @@ export type WeeklyPointsData = {
   points: Record<string, number>
 }
 
+export const COMPETITION_TIME_ZONE = 'Asia/Kolkata'
+
 function toDateKey(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
+  const y = d.getUTCFullYear()
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(d.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
 }
 
-// Monday of the current week — points reset every Monday.
-export function getCurrentWeekKey(): string {
-  const now = new Date()
-  const day = now.getDay() // 0 = Sunday
-  const monday = new Date(now)
+function competitionDate(now: Date): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: COMPETITION_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)))
+}
+
+export function getCompetitionDateKey(now = new Date()): string {
+  return toDateKey(competitionDate(now))
+}
+
+// Monday of the current competition week in the canonical business timezone.
+export function getCurrentWeekKey(now = new Date()): string {
+  const monday = competitionDate(now)
+  const day = monday.getUTCDay()
   const offset = day === 0 ? -6 : 1 - day
-  monday.setDate(now.getDate() + offset)
+  monday.setUTCDate(monday.getUTCDate() + offset)
   return toDateKey(monday)
 }
 
 export function getWeekLabel(weekKey: string): string {
   const [y, m, d] = weekKey.split('-').map(Number)
-  const monday = new Date(y, m - 1, d)
+  const monday = new Date(Date.UTC(y, m - 1, d))
   const sunday = new Date(monday)
-  sunday.setDate(monday.getDate() + 6)
-  const fmt = (dt: Date) => dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  return `${fmt(monday)} – ${fmt(sunday)}, ${monday.getFullYear()}`
+  sunday.setUTCDate(monday.getUTCDate() + 6)
+  const fmt = (dt: Date) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      month: 'short',
+      day: 'numeric',
+    }).format(dt)
+  return `${fmt(monday)} – ${fmt(sunday)}, ${monday.getUTCFullYear()}`
 }
 
 // Returns this week's points map for a team, or an empty map when the stored

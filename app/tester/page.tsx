@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
+import TeamPredictionPanel from '@/components/team-points/TeamPredictionPanel'
 import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
+import { saveTeamsAndPrediction } from '@/lib/team-prediction-client'
 import {
   Banknote,
   Briefcase,
@@ -304,12 +306,14 @@ export default function TesterPage() {
 
   const saveTeams = async () => {
     setSavingTeams(true)
-    const { error } = await supabase.from('teams').upsert(teams)
-    setSavingTeams(false)
-    if (error) {
-      setError(`Failed to save teams: ${error.message}`)
-    } else {
+    try {
+      await saveTeamsAndPrediction(teams)
+      setError('')
       setMessage('Teams & points saved successfully!')
+    } catch (reason) {
+      setError(`Failed to save teams: ${reason instanceof Error ? reason.message : 'Unknown error'}`)
+    } finally {
+      setSavingTeams(false)
     }
   }
 
@@ -781,6 +785,7 @@ export default function TesterPage() {
             </div>
 
             <WeekPointsBadge />
+            <TeamPredictionPanel teams={teams} isAdmin={isAdmin} />
 
             {loading ? (
               <LoadingState label="Loading teams..." />

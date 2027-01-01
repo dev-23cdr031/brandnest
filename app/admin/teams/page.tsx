@@ -17,8 +17,10 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
+import TeamPredictionPanel from '@/components/team-points/TeamPredictionPanel'
 import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
+import { saveTeamsAndPrediction } from '@/lib/team-prediction-client'
 import { WeekPointsBadge } from '@/components/dashboard'
 
 const ADMIN_EMAIL = 'devdharrshans.23csd@kongu.edu'
@@ -85,6 +87,8 @@ export default function AdminTeamsPage() {
   const [teams, setTeams] = useState<Team[]>(initialTeams)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [saveMessage, setSaveMessage] = useState('')
   const [addMemberTeam, setAddMemberTeam] = useState<string | null>(null)
   const [newMemberName, setNewMemberName] = useState('')
   const [countdown, setCountdown] = useState<{[key: string]: string}>({})
@@ -175,16 +179,15 @@ export default function AdminTeamsPage() {
 
   const saveTeams = async () => {
     setSaving(true)
-    // Try saving with weeksWins; if the column doesn't exist yet in the DB, retry without it
-    let { error } = await supabase.from('teams').upsert(teams)
-    if (error) {
-      const stripped = teams.map(({ weeksWins, ...rest }) => rest)
-      const retry = await supabase.from('teams').upsert(stripped)
-      error = retry.error
-    }
-    setSaving(false)
-    if (error) {
-      console.error('Failed to save teams:', error)
+    setSaveError('')
+    setSaveMessage('')
+    try {
+      await saveTeamsAndPrediction(teams)
+      setSaveMessage('Teams and points saved. Prediction refreshed.')
+    } catch (reason) {
+      setSaveError(`Failed to save teams: ${reason instanceof Error ? reason.message : 'Unknown error'}`)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -323,6 +326,9 @@ export default function AdminTeamsPage() {
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <WeekPointsBadge />
+        <TeamPredictionPanel teams={teams} isAdmin />
+        {saveError && <p className="mt-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">{saveError}</p>}
+        {saveMessage && <p className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{saveMessage}</p>}
 
         {/* VS Banner */}
         <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-red-950/60 via-[#0a0a0a] to-blue-950/60 p-8 text-center">

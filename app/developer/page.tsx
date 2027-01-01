@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
+import TeamPredictionPanel from '@/components/team-points/TeamPredictionPanel'
 import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints } from '@/lib/weekly-points'
 import {
@@ -425,6 +426,7 @@ export default function DeveloperDashboard() {
             </div>
 
             <WeekPointsBadge />
+            <TeamPredictionPanel teams={teams} isAdmin={false} />
 
             {loadingTeams ? (
               <LoadingState label="Loading teams..." />

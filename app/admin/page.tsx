@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import { TeamMemberAvatar } from '@/components/TeamMemberAvatar'
+import TeamPredictionPanel from '@/components/team-points/TeamPredictionPanel'
 import { getOverallTeamLeader, mergeOfficialTeamRoster } from '@/lib/team-points'
 import { getCurrentWeekKey, getWeeklyPoints, buildWeeklyPoints } from '@/lib/weekly-points'
+import { saveTeamsAndPrediction } from '@/lib/team-prediction-client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -1306,18 +1308,14 @@ export default function AdminPage() {
 
   const saveTeams = async () => {
     setSavingTeams(true)
-    // Try saving with weeksWins; if the column doesn't exist yet in the DB, retry without it
-    let { error } = await supabase.from('teams').upsert(teams)
-    if (error) {
-      const stripped = teams.map(({ weeksWins, ...rest }) => rest)
-      const retry = await supabase.from('teams').upsert(stripped)
-      error = retry.error
-    }
-    setSavingTeams(false)
-    if (error) {
-      setError(`Failed to save teams: ${error.message}`)
-    } else {
+    try {
+      await saveTeamsAndPrediction(teams)
+      setError('')
       setMessage('Teams & points saved successfully!')
+    } catch (reason) {
+      setError(`Failed to save teams: ${reason instanceof Error ? reason.message : 'Unknown error'}`)
+    } finally {
+      setSavingTeams(false)
     }
   }
 
@@ -3737,6 +3735,7 @@ export default function AdminPage() {
               </div>
 
               <WeekPointsBadge />
+              <TeamPredictionPanel teams={teams} isAdmin />
 
               {/* VS Banner */}
               <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-red-950/60 via-[#0a0a0a] to-blue-950/60 p-8 text-center">
